@@ -1,0 +1,130 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Solaris Grid AI 3D</title>
+<style>
+body{margin:0;overflow:hidden;font-family:system-ui;background:#000}
+#ui{position:fixed;top:10px;left:10px;color:#fff;background:#000a;padding:12px;border-radius:10px;width:280px;font-size:13px}
+button{margin:2px;padding:6px 9px;border:0;border-radius:6px;background:#1e88e5;color:#fff;cursor:pointer;font-size:13px}
+#cap{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);color:#fff;background:#000c;padding:12px 20px;border-radius:12px;font-size:19px;max-width:80%;text-align:center}
+.r{display:flex;justify-content:space-between}.bar{height:7px;background:#333;border-radius:4px;margin:2px 0 6px}.bar i{display:block;height:100%;border-radius:4px}
+</style></head><body>
+<div id="ui"><b style="font-size:16px">☀ Solaris Grid AI</b><div id="t" style="margin:4px 0 8px"></div><div id="stats"></div>
+<button id="cloud">☁ Cloud/Mawingu</button><button id="spike">⚡ Spike</button><button id="ev">🏍 E-Boda</button><br>
+<button id="lang">Kiswahili</button><button id="voice">🔊 On</button><button id="spd">Speed x1</button><br><button id="rec" style="background:#e53935">🎬 Record 90s video</button></div>
+<div id="lb" style="position:fixed;top:14px;right:14px;color:#fff;background:#000a;padding:8px 14px;border-radius:10px;font:bold 20px system-ui">🇰🇪 English</div>
+<div id="cap">Click anywhere to enable voice · Bonyeza popote kuwasha sauti</div>
+<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+const $=id=>document.getElementById(id);
+const R=new THREE.WebGLRenderer({antialias:true});R.setSize(innerWidth,innerHeight);R.shadowMap.enabled=true;document.body.appendChild(R.domElement);
+const S=new THREE.Scene(),C=new THREE.PerspectiveCamera(50,innerWidth/innerHeight,.1,500);C.position.set(20,15,24);
+const ctl=new OrbitControls(C,R.domElement);ctl.target.set(1,1,1);ctl.enableDamping=true;ctl.autoRotate=true;ctl.autoRotateSpeed=.3;
+onresize=()=>{C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix();R.setSize(innerWidth,innerHeight)};
+const amb=new THREE.HemisphereLight(0xbbddff,0x223322,.4);S.add(amb);
+const sun=new THREE.DirectionalLight(0xffeecc,1.5);sun.castShadow=true;Object.assign(sun.shadow.camera,{left:-20,right:20,top:20,bottom:-20});S.add(sun);
+const sunBall=new THREE.Mesh(new THREE.SphereGeometry(1.3,24,16),new THREE.MeshBasicMaterial({color:0xffcc33}));S.add(sunBall);
+const ground=new THREE.Mesh(new THREE.CircleGeometry(32,48),new THREE.MeshStandardMaterial({color:0x5a7d3a}));ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;S.add(ground);
+const M=(c,o={})=>new THREE.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:0,...o});
+function box(w,h,d,c,x,z,y=h/2,o){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),M(c,o));m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;S.add(m);return m}
+function label(t,x,y,z){const cv=document.createElement('canvas');cv.width=320;cv.height=64;const g=cv.getContext('2d');g.fillStyle='#000b';g.fillRect(0,0,320,64);g.fillStyle='#fff';g.font='bold 30px sans-serif';g.textAlign='center';g.fillText(t,160,43);const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv)}));s.scale.set(5,1,1);s.position.set(x,y,z);S.add(s)}
+
+// --- Scene objects ---
+for(let i=0;i<6;i++){const p=box(2,.1,1.4,0x0d2a6b,-10+(i%3)*2.2,-5+Math.floor(i/3)*1.8,1.2,{metalness:.6,roughness:.3});p.rotation.x=-.5}
+label('Solar / Jua',-8,3.3,-4.2);
+box(1.8,2.2,1.4,0x90a4ae,-8,4,1.1,{transparent:true,opacity:.25});const batL=box(1.5,1,1.1,0x66bb6a,-8,4);label('Battery / Betri',-8,3.4,4);
+box(1.2,.6,1.2,0x263238,0,0);const hubLed=box(.3,.1,.3,0x00e676,0,0,.65);label('ESP32 + AI',0,1.8,0);
+box(3,2.5,3,0xf5f5f5,8,-6);box(.3,.06,1.2,0xff1744,8,-6,2.55);box(1.2,.06,.3,0xff1744,8,-6,2.55);const wCli=box(2.2,.7,.05,0xffe08a,8,-4.48,1.4);label('Clinic / Kliniki',8,4,-6);
+const wHome=[];for(let i=0;i<3;i++){const x=6+i*2.4;box(1.7,1.4,1.7,0xd7a86e,x,0);const r=new THREE.Mesh(new THREE.ConeGeometry(1.4,1,4),M(0x8d4b2a));r.position.set(x,1.9,0);r.rotation.y=Math.PI/4;r.castShadow=true;S.add(r);wHome.push(box(.7,.5,.05,0xffe08a,x,.86,.8))}
+label('Homes / Nyumba',8.4,3.2,0);
+box(4.5,2,2.5,0xffb74d,8,6);const wShop=box(3.5,.8,.05,0xffe08a,8,7.27,1.1);label('Shops / Maduka',8,3.4,6);
+box(.5,2,.5,0x37474f,0,8);const evScr=box(.4,.5,.05,0x00e5ff,0,8.27,1.5);label('E-Boda Charger',0,3,8);
+const boda=new THREE.Group();const bb=new THREE.Mesh(new THREE.BoxGeometry(1.6,.4,.35),M(0xe53935));bb.position.y=.75;boda.add(bb);
+for(const x of[-.65,.65]){const w=new THREE.Mesh(new THREE.TorusGeometry(.32,.09,8,16),M(0x111111));w.position.set(x,.4,0);boda.add(w)}
+boda.position.set(1.8,0,8.3);S.add(boda);
+
+// --- Energy flows (moving dots) ---
+const P={sol:[-8,1.3,-4],bat:[-8,1.2,4],hub:[0,.6,0],cli:[8,1,-4.4],home:[8.4,.8,.9],shop:[8,1,7.2],ev:[0,1.2,8.3]};
+const V=a=>new THREE.Vector3(...a),F={};
+function flow(k,a,b,c){a=V(a);b=V(b);S.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([a,b]),new THREE.LineBasicMaterial({color:0x555555})));
+ const d=[];for(let i=0;i<8;i++){const m=new THREE.Mesh(new THREE.SphereGeometry(.16,8,8),new THREE.MeshBasicMaterial({color:c}));S.add(m);d.push(m)}F[k]={a,b,d,u:0,w:0}}
+flow('sol',P.sol,P.hub,0xffd54f);flow('bat',P.bat,P.hub,0x66bb6a);flow('cli',P.hub,P.cli,0xff5252);flow('home',P.hub,P.home,0xffffff);flow('shop',P.hub,P.shop,0x42a5f5);flow('ev',P.hub,P.ev,0x00e5ff);
+
+// --- Bilingual voice ---
+const T={en:{evfull:'Solar surplus available. The electric boda is charging fully from sunshine.',evthr:'Power is limited. E V charging is throttled to protect the battery. The clinic stays protected.',evdel:'Evening peak expected. E V charging is delayed until there is surplus.',low:'Battery is low. Only critical loads like the clinic are served.',surplus:'Midday surplus. Extra solar energy is charging the battery.',night:'Night time. The battery is powering homes and the clinic.',deficit:'Solar is not enough. The battery is supporting the community.',cloud:'Clouds detected! Solar output dropped. Flexible loads are reduced first.',spike:'Demand spike at the shops! Lower priority loads are throttled. The clinic is untouched.',ev:'An electric boda has arrived and is requesting a charge.'},
+sw:{evfull:'Kuna nishati ya ziada ya jua. Pikipiki ya umeme inachajiwa kikamilifu kwa jua.',evthr:'Nishati ni kidogo. Kuchaji pikipiki kumepunguzwa ili kulinda betri. Kliniki inaendelea kulindwa.',evdel:'Kilele cha jioni kinatarajiwa. Kuchaji pikipiki kumeahirishwa hadi kuwe na ziada.',low:'Betri iko chini. Ni mahitaji muhimu tu kama kliniki yanayohudumiwa.',surplus:'Ziada ya mchana. Nishati ya jua iliyobaki inachaji betri.',night:'Ni usiku. Betri inawasha nyumba na kliniki.',deficit:'Jua halitoshi. Betri inasaidia jamii.',cloud:'Mawingu yamegunduliwa! Nishati ya jua imeshuka. Mizigo isiyo ya lazima inapunguzwa kwanza.',spike:'Mahitaji yameongezeka ghafla madukani! Mizigo ya kipaumbele cha chini inapunguzwa. Kliniki haiguswi.',ev:'Pikipiki ya umeme imefika na inaomba kuchajiwa.'},
+luo:{evfull:"Chieng' nigi teko mogundho. Pikipiki mar stima ichajo gi teko mar chieng'.",evthr:'Teko tin. Chaj mar pikipiki odwok piny mondo orit betri. Kliniki pod orit.',evdel:"Odhiambo idwaro teko mang'eny. Chaj mar pikipiki orit nyaka teko mogundho bed.",low:'Betri ni piny. Kliniki kende ema miyo stima.',surplus:"Odiechieng' nitie teko mogundho. Teko mar chieng' chajo betri.",night:'En otieno. Betri miyo udi gi kliniki stima.',deficit:"Chieng' ok rom. Betri konyo oganda.",cloud:"Boche polo oumo chieng'! Teko mar chieng' odok piny.",spike:'Dwaro mar stima omedore e duka! Kliniki ok mul.',ev:'Pikipiki mar stima osechopo, kendo dwaro chaj.'}};
+const LN={en:'🇰🇪 English',sw:'🇰🇪 Kiswahili',luo:'🇰🇪 Dholuo'};
+let lang='en',voice=true,last='',lastT=0,scripted=false;
+function setLang(l){lang=l;$('lb').textContent=LN[l];$('lang').textContent={en:'Kiswahili',sw:'Dholuo',luo:'English'}[l]}
+function say(k,txt=T[lang][k]){if(k)last=k;lastT=performance.now();$('cap').textContent=txt;if(!voice)return Promise.resolve();speechSynthesis.cancel();
+ const u=new SpeechSynthesisUtterance(txt),vs=speechSynthesis.getVoices(),en=lang==='en'; // no Dholuo TTS exists: Swahili voice reads Luo text
+ u.lang=en?'en-KE':'sw-KE';u.voice=vs.find(v=>v.lang.startsWith(en?'en-KE':'sw'))||vs.find(v=>v.lang.startsWith(en?'en':'sw'))||null;u.rate=1;
+ return new Promise(res=>{u.onend=u.onerror=res;setTimeout(res,15000);speechSynthesis.speak(u)})}
+
+// --- Simulation + optimizer (doc section 3.5) ---
+let hr=6,soc=60,spd=1,cloudT=0,spikeT=0,evReq=0,evE=0;const CAP=2000,BMAX=400;
+const night=new THREE.Color(0x0a1030),dayC=new THREE.Color(0x87ceeb);
+function bar(n,v,max,c){return`<div class="r"><span>${n}</span><span>${Math.round(v)}${max===100?'%':' W'}</span></div><div class="bar"><i style="width:${Math.min(100,v/max*100)}%;background:${c}"></i></div>`}
+function step(dt,now){const dtH=dt*.2*spd;hr=(hr+dtH)%24;cloudT-=dt;spikeT-=dt;
+ const day=Math.max(0,Math.sin((hr-6)/12*Math.PI)),sol=800*day*(cloudT>0?.25:1);
+ const rq={cli:100,home:hr>=18&&hr<23?100:hr>=6&&hr<18?40:20,shop:(hr>=8&&hr<19?250:30)*(spikeT>0?1.6:1)};
+ if(!scripted&&!evReq&&hr>=9&&hr<14&&Math.random()<dt*.04*spd){evReq=150;evE=0;say('ev')}
+ const a={cli:Math.min(rq.cli,sol+(soc>5?BMAX:0))};                    // clinic always protected (battery reserve)
+ let sup=Math.max(0,sol+(soc>20?BMAX:0)-a.cli);
+ for(const k of['home','shop']){a[k]=Math.min(rq[k],sup);sup-=a[k]}       // then homes 80 > shops 60
+ const surplus=Math.max(0,sol-a.cli-a.home-a.shop),peak=hr>=16.5&&hr<23;a.ev=0;
+ if(evReq){a.ev=Math.min(evReq,surplus);if(!peak&&soc>60&&a.ev<evReq)a.ev=Math.min(evReq*.5,a.ev+Math.max(0,sup-surplus));if(peak&&soc<70)a.ev=Math.min(a.ev,evReq*.3);
+  evE+=a.ev*dtH;if(evE>=300){evReq=0;a.ev=0}}
+ let bat=sol-(a.cli+a.home+a.shop+a.ev);if(bat>0)bat=soc>=95?0:Math.min(bat,BMAX);
+ soc=Math.min(100,Math.max(0,soc+bat*dtH/CAP*100));
+ // visuals
+ const ang=(hr-6)/12*Math.PI;sunBall.position.set(28*Math.cos(ang),22*Math.sin(ang),-8);sun.position.copy(sunBall.position);
+ sun.intensity=1.6*day*(cloudT>0?.35:1);amb.intensity=.15+.45*day;S.background=night.clone().lerp(dayC,Math.min(1,day*1.5)*(cloudT>0?.6:1));
+ const glow=day<.3?2:.4;wCli.material.emissiveIntensity=glow*a.cli/rq.cli;wShop.material.emissiveIntensity=glow*a.shop/rq.shop;wHome.forEach(w=>w.material.emissiveIntensity=glow*a.home/rq.home);
+ batL.scale.y=Math.max(.02,soc/100*1.9);batL.position.y=batL.scale.y/2+.05;batL.material.color.set(soc<20?0xe53935:soc<50?0xffb300:0x66bb6a);
+ boda.visible=!!evReq;evScr.material.emissiveIntensity=a.ev>1?1.5+Math.sin(now/150):0;hubLed.material.emissiveIntensity=1+Math.sin(now/200);
+ Object.assign(F.sol,{w:sol});F.bat.w=-bat;F.cli.w=a.cli;F.home.w=a.home;F.shop.w=a.shop;F.ev.w=a.ev;
+ for(const f of Object.values(F)){const on=Math.abs(f.w)>2;f.u=(f.u+dt*Math.sign(f.w)*(.3+Math.abs(f.w)/400)+1)%1;
+  f.d.forEach((m,i)=>{m.visible=on;m.position.lerpVectors(f.a,f.b,(f.u+i/8)%1)})}
+ // state + narration
+ const st=soc<20?'low':evReq?(a.ev>=evReq-1?'evfull':a.ev>1?'evthr':'evdel'):sol>a.cli+a.home+a.shop+5?'surplus':sol<20?'night':'deficit';
+ if(!scripted&&st!==last&&now-lastT>7000)say(st);
+ if(camGoal){C.position.lerp(camGoal,dt*1.5);ctl.target.lerp(tgtGoal,dt*1.5)}
+ const h=Math.floor(hr),mi=Math.floor((hr%1)*60);$('t').textContent=`🕒 ${String(h).padStart(2,'0')}:${String(mi).padStart(2,'0')}`+(cloudT>0?' ☁':'')+(spikeT>0?' ⚡':'');
+ $('stats').innerHTML=bar('☀ Solar/Jua',sol,800,'#ffd54f')+bar('🔋 Battery/Betri',soc,100,soc<20?'#e53935':'#66bb6a')+bar('🏥 Clinic/Kliniki',a.cli,100,'#ff5252')+bar('🏠 Homes/Nyumba',a.home,100,'#fff')+bar('🏪 Shops/Maduka',a.shop,400,'#42a5f5')+bar('🏍 E-Boda',a.ev,150,'#00e5ff');
+}
+$('cloud').onclick=()=>{cloudT=25;say('cloud')};$('spike').onclick=()=>{spikeT=20;say('spike')};$('ev').onclick=()=>{evReq=150;evE=0;say('ev')};
+$('lang').onclick=()=>{setLang({en:'sw',sw:'luo',luo:'en'}[lang]);say(last||'night')};
+// --- Scripted 40 s demo + recorder ---
+let camGoal=null,tgtGoal=null;const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const OV=[[20,15,24],[1,1,1]],PAN=[[-2,9,8],[-8,1,-2]],EVC=[[5,4,14],[0,1,8]],CLI=[[14,6,2],[8,1,-5]],SHP=[[17,6,14],[8,1,4]],HOM=[[18,6,-2],[8,1,0]],BAT=[[-14,6,12],[-7,1,3]];
+const SEQ=[ // [lang, line key or custom text, action, [camera, look-at]] — one slot ≈ 6.4 s, 14 slots ≈ 90 s
+ ['en',['','Welcome to Solaris Grid AI: a smart solar mini-grid for Kenya, run by an E S P 32 and A I.'],()=>{hr=8;soc=60;evReq=0;cloudT=spikeT=0},OV],
+ ['en','surplus',()=>{hr=11.5;soc=65},PAN],
+ ['en','ev',()=>{evReq=150;evE=0},EVC],
+ ['en','evfull',()=>{},EVC],
+ ['sw',['','Sasa kwa Kiswahili. Mfumo huu unalinda kliniki kila wakati.'],()=>{evReq=0},CLI],
+ ['sw','cloud',()=>{hr=12;cloudT=14;soc=70},PAN],
+ ['sw','evthr',()=>{evReq=150;evE=0},EVC],
+ ['sw','spike',()=>{cloudT=0;evReq=0;spikeT=8},SHP],
+ ['luo',['','Koro e Dholuo.'],()=>{hr=16},OV],
+ ['luo','evdel',()=>{hr=17.5;soc=55;evReq=150;evE=0},EVC],
+ ['luo','night',()=>{hr=20.5;evReq=0},HOM],
+ ['luo','deficit',()=>{hr=7},BAT],
+ ['en','low',()=>{hr=23;soc=15},BAT],
+ ['en',['','Clinics protected, solar surplus used, e-bodas charged smartly. Solaris Grid AI. Asante, Erokamano, Thank you!'],()=>{hr=12;soc=80},OV]];
+async function runScript(){scripted=true;ctl.autoRotate=false;spd=1;const t0=performance.now();let p=Promise.resolve();
+ for(let i=0;i<SEQ.length;i++){const[l,k,act,[cp,tg]]=SEQ[i];await p;await wait(i*6400-(performance.now()-t0));
+  setLang(l);act();camGoal=V(cp);tgtGoal=V(tg);p=Array.isArray(k)?say(k[0],k[1]):say(k)}
+ await p;await wait(90000-(performance.now()-t0));await wait(800);
+ scripted=false;camGoal=null;ctl.autoRotate=true}
+$('rec').onclick=async()=>{try{await document.documentElement.requestFullscreen().catch(()=>{});
+ const s=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:30},audio:true,systemAudio:'include',selfBrowserSurface:'include'});
+ const mt=['video/webm;codecs=vp9,opus','video/webm'].find(m=>MediaRecorder.isTypeSupported(m)),r=new MediaRecorder(s,{mimeType:mt,videoBitsPerSecond:8e6}),ch=[];
+ r.ondataavailable=e=>ch.push(e.data);r.onstop=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(ch,{type:'video/webm'}));a.download='solaris_grid_ai_demo.webm';a.click();s.getTracks().forEach(t=>t.stop())};
+ $('ui').style.display='none';for(const n of[3,2,1]){$('cap').textContent='🎬 '+n;await wait(1000)}
+ r.start();await runScript();r.stop();$('ui').style.display=''}catch(e){$('cap').textContent='Recording cancelled: '+e.message;$('ui').style.display=''}};
+$('rec').insertAdjacentHTML('afterend','<button id="demo">▶ Play demo</button>');$('demo').onclick=runScript;
+$('voice').onclick=e=>{voice=!voice;e.target.textContent=voice?'🔊 On':'🔇 Off';if(!voice)speechSynthesis.cancel()};
+$('spd').onclick=e=>{spd=spd>=4?1:spd*2;e.target.textContent='Speed x'+spd};
+let prev=performance.now();R.setAnimationLoop(()=>{const now=performance.now(),dt=Math.min(.1,(now-prev)/1000);prev=now;step(dt,now);ctl.update();R.render(S,C)});
+</script></body></html>

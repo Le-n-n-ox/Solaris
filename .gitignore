@@ -1,0 +1,44 @@
+# Secrets — never commit
+.env
+.env*.local
+
+# Dependencies
+node_modules/
+frontend/node_modules/
+
+# Build outputs
+.next/
+frontend/.next/
+frontend/out/
+dist/
+build/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+backend/.venv/
+*.egg-info/
+
+# Sandbox workarounds (workspace-local tool caches)
+.uv-cache/
+.uv-python/
+.npm-cache/
+frontend/.npm-cache/
+.ms-playwright/
+.scratch/
+
+# Blender
+*.blend1
+*.blend2
+
+# Tests / coverage
+coverage/
+frontend/coverage/
+*.tsbuildinfo
+.pytest_cache/
+backend/.pytest_cache/
+
+# OS
+.DS_Store
+Thumbs.db
