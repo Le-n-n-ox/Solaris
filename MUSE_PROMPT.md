@@ -1,5 +1,21 @@
 # Overnight build: Solaris Grid AI — demo-ready by morning
 
+> **FULL AUTONOMY: DO NOT ASK ANY QUESTIONS.** The user is asleep and will not answer until morning. Every question you ask wastes the whole night.
+> - Do not ask for confirmation, approval, preferences or clarification. Do not ask "should I proceed?" Proceed.
+> - When something is ambiguous, choose the option that best gets a working, good-looking demo. Write the choice in `MORNING_REPORT.md` and keep going.
+> - When something fails, try another way: a different package, a fallback, or cutting scope. Never stop and wait.
+> - Answers to likely questions:
+>   - Framework: Next.js + TypeScript.
+>   - Package managers: npm and uv.
+>   - Ports: 3000 for the frontend, 8000 for the backend.
+>   - You may install any npm or pip package, and any MCP server or skill.
+>   - You may create, edit and delete any file in this folder, except `.env`, `solaris3d.html` and the PDF.
+>   - You may run any build, test or dev-server command.
+>   - Python 3.12 via uv.
+>   - Blender is in `C:\Program Files\Blender Foundation\Blender 5.3\`.
+>   - Design choices are yours.
+> - Only stop when every phase is done or cut, the final commit is made, and `MORNING_REPORT.md` is written.
+
 You are working alone overnight with no one to ask. The project is presented to judges at the **IEEE KSYP 2026** congress tomorrow. Make every decision yourself and write each one down in `MORNING_REPORT.md`. **What matters most: by morning there is a working, good-looking demo that clearly shows what the project does.** If you must choose, a polished, reliable demo beats a feature that is complete but fragile.
 
 Working directory: `C:\Users\Administrator\Desktop\KSYP` (Windows 11, PowerShell and Git Bash available).

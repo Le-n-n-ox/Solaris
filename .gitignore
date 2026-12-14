@@ -39,6 +39,10 @@ frontend/coverage/
 .pytest_cache/
 backend/.pytest_cache/
 
+# Runtime artifacts (local database)
+/backend/data/*.db
+/backend/data/*.sqlite*
+
 # OS
 .DS_Store
 Thumbs.db
