@@ -458,6 +458,9 @@ export function useSolaris(): UseSolaris {
 
   /* ---- AI explainer on decision change (debounced + cached + retried) ---- */
   const latestHeadline = snap.decisions[0]?.headline ?? "";
+  // Refetch when the headline, the solar/SOC bucket or the language changes —
+  // headline-only deps left stale midday text on screen at night.
+  const aiSignal = `${latestHeadline}|${Math.round(snap.solarW / 50)}|${Math.round(snap.soc / 5)}|${lang}`;
   const [aiRetry, setAiRetry] = useState(0);
   const aiRetryCount = useRef(0);
   const aiRetryKey = useRef("");
@@ -515,7 +518,7 @@ export function useSolaris(): UseSolaris {
       if (retryTimer !== null) clearTimeout(retryTimer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [latestHeadline, aiRetry]);
+  }, [aiSignal, aiRetry]);
 
   const togglePause = useCallback(() => {
     setPaused((p) => {

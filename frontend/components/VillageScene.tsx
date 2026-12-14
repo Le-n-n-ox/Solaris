@@ -224,8 +224,8 @@ const smoothScene = {
   ev: 0,
 };
 
-/** Night-sky fade 0..1, written by Dynamics, read by Starfield. Plain mutable, zero React state. */
-const smoothSky = { starK: 0 };
+/** Sky state 0..1, written by Dynamics, read by Starfield/Clouds/Lamps. Plain mutable, zero React state. */
+const smoothSky = { starK: 0, nightK: 0, cloudK: 0 };
 
 type SmoothState = {
   timeHrs: number;
@@ -548,6 +548,9 @@ const Dynamics = memo(function Dynamics() {
   const barMat = useRef<THREE.MeshStandardMaterial | null>(null);
   const boda = useRef<THREE.Group | null>(null);
   const evMat = useRef<THREE.MeshStandardMaterial | null>(null);
+  const pulseMesh = useRef<THREE.Mesh | null>(null);
+  const pulseMat = useRef<THREE.MeshBasicMaterial | null>(null);
+  const protK = useRef(0);
 
   const sm = useRef<SmoothState | null>(null);
   if (sm.current === null) sm.current = freshSmooth();
@@ -601,7 +604,7 @@ const Dynamics = memo(function Dynamics() {
     }
     if (moonLight.current !== null) moonLight.current.intensity = 0.14 * nightK * (1 - 0.8 * s.cloudMix);
     if (hemi.current !== null) hemi.current.intensity = 0.15 + 0.45 * day * (1 - 0.3 * s.cloudMix);
-    tmpColor.copy(NIGHT).lerp(DAY, dayK * (1 - 0.4 * s.cloudMix));
+    tmpColor.copy(NIGHT).lerp(DAY, dayK * (1 - 0.55 * s.cloudMix));
     tmpColor.lerp(GOLDEN_SKY, golden * 0.5);
     bg.copy(tmpColor);
     fog.color.copy(tmpColor);
@@ -617,13 +620,35 @@ const Dynamics = memo(function Dynamics() {
       moonMat.current.opacity = Math.max(0, Math.min(1, (nightK - 0.2) * 2.2)) * (1 - 0.85 * s.cloudMix);
     }
     smoothSky.starK = Math.max(0, Math.min(1, (nightK - 0.3) * 2.5)) * (1 - 0.9 * s.cloudMix);
+    smoothSky.nightK = nightK;
+    smoothSky.cloudK = s.cloudMix;
 
     s.glow = THREE.MathUtils.damp(s.glow, day < 0.3 ? 2 : 0.4, 3, dt);
-    if (cliMat.current !== null) cliMat.current.emissiveIntensity = s.glow * servedRatio(s.clinic, L.reqClinic);
-    for (const m of homeMats.current) {
-      if (m !== null) m.emissiveIntensity = s.glow * servedRatio(s.homes, L.reqHomes);
+    const cliRatio = servedRatio(s.clinic, L.reqClinic);
+    const homeRatio = servedRatio(s.homes, L.reqHomes);
+    const shopRatio = servedRatio(s.shops, L.reqShops);
+    // Low-battery drama: non-critical lights die one by one as SOC falls; the clinic holds to 5%.
+    if (cliMat.current !== null) cliMat.current.emissiveIntensity = s.glow * cliRatio * smoothstep(3, 6, s.soc);
+    homeMats.current.forEach((m, i) => {
+      if (m !== null) m.emissiveIntensity = s.glow * homeRatio * smoothstep(9 + i * 2.5, 12 + i * 2.5, s.soc);
+    });
+    // Shops flicker visibly while the optimizer throttles them.
+    const shedK = 1 - smoothstep(0.9, 0.99, shopRatio);
+    const e = clock.elapsedTime;
+    const flick = 0.6 + 0.4 * Math.sin(e * 31.7) * Math.sin(e * 17.3 + 2.0);
+    if (shopMat.current !== null) {
+      shopMat.current.emissiveIntensity = s.glow * shopRatio * smoothstep(17, 20, s.soc) * (1 - shedK * (1 - flick));
     }
-    if (shopMat.current !== null) shopMat.current.emissiveIntensity = s.glow * servedRatio(s.shops, L.reqShops);
+    // Clinic protective pulse: clinic fully served while others are shed.
+    const protecting =
+      cliRatio > 0.98 && (homeRatio < 0.98 || shopRatio < 0.98 || (L.evReq > 1 && s.ev < L.evReq * 0.5)) ? 1 : 0;
+    protK.current = THREE.MathUtils.damp(protK.current, protecting, 3, dt);
+    if (pulseMat.current !== null) pulseMat.current.opacity = protK.current * (0.3 + 0.18 * Math.sin(e * 4));
+    if (pulseMesh.current !== null) {
+      pulseMesh.current.visible = protK.current > 0.02;
+      const ps = 1 + 0.04 * Math.sin(e * 4);
+      pulseMesh.current.scale.set(ps, ps, ps);
+    }
 
     const sy = Math.max(0.02, (s.soc / 100) * 1.9);
     if (barMesh.current !== null) {
@@ -680,6 +705,10 @@ const Dynamics = memo(function Dynamics() {
       </mesh>
       <pointLight ref={spike} position={SPIKE_POS} color={0xff7043} intensity={0} distance={12} visible={false} />
 
+      <mesh name="Clinic_Shield" ref={pulseMesh} position={[8, 0.07, -6]} rotation={[-Math.PI / 2, 0, 0]} visible={false}>
+        <ringGeometry args={[2.3, 2.6, 48]} />
+        <meshBasicMaterial ref={pulseMat} color={0x35d3ff} transparent opacity={0} toneMapped={false} depthWrite={false} />
+      </mesh>
       <mesh name="Clinic_Window" position={[8, 1.4, -4.48]}>
         <boxGeometry args={CLINIC_WIN_ARGS} />
         <meshStandardMaterial
@@ -911,6 +940,110 @@ const Starfield = memo(function Starfield() {
   );
 });
 
+const CLOUD_PUFFS: Array<{ base: [number, number, number]; range: number; speed: number; phase: number; scale: number }> = [
+  { base: [-13, 13, -9], range: 4, speed: 0.16, phase: 0, scale: 1.5 },
+  { base: [-1, 14, -11], range: 5, speed: 0.11, phase: 2.1, scale: 1.7 },
+  { base: [10, 13, -5], range: 4, speed: 0.13, phase: 4.2, scale: 1.4 },
+  { base: [-6, 13.5, 7], range: 4, speed: 0.09, phase: 1.3, scale: 1.3 },
+  { base: [16, 14, 6], range: 5, speed: 0.12, phase: 3.1, scale: 1.4 },
+];
+
+const CLOUD_BLOBS: Array<{ o: [number, number, number]; s: number }> = [
+  { o: [0, 0, 0], s: 1 },
+  { o: [1.8, -0.3, 0.5], s: 0.75 },
+  { o: [-1.7, -0.35, -0.4], s: 0.7 },
+  { o: [0.4, 0.75, -0.6], s: 0.62 },
+];
+
+/** Storm clouds for the Cloud scenario: drift in, dim the sky, drift out. One shared material. */
+const Clouds = memo(function Clouds() {
+  const grp = useRef<THREE.Group | null>(null);
+  const mat = useMemo(
+    () => new THREE.MeshStandardMaterial({ color: 0xf4f6f8, roughness: 1, transparent: true, opacity: 0 }),
+    [],
+  );
+  const puffs = useRef<Array<THREE.Group | null>>([]);
+  const blobGeo = useMemo(() => new THREE.SphereGeometry(2.2, 12, 10), []);
+  useEffect(() => () => {
+    mat.dispose();
+    blobGeo.dispose();
+  }, [mat, blobGeo]);
+  useFrame(({ clock }) => {
+    const k = smoothSky.cloudK;
+    if (grp.current !== null) grp.current.visible = k > 0.02;
+    mat.opacity = k * 0.94;
+    const t = clock.elapsedTime;
+    CLOUD_PUFFS.forEach((p, i) => {
+      const g = puffs.current[i];
+      if (g !== null && g !== undefined) {
+        g.position.set(p.base[0] + Math.sin(t * p.speed + p.phase) * p.range, p.base[1], p.base[2]);
+      }
+    });
+  });
+  return (
+    <group ref={grp} visible={false}>
+      {CLOUD_PUFFS.map((p, i) => (
+        <group
+          key={i}
+          ref={(g) => {
+            puffs.current[i] = g;
+          }}
+          position={p.base}
+          scale={p.scale}
+        >
+          {CLOUD_BLOBS.map((b, j) => (
+            <mesh
+              key={j}
+              geometry={blobGeo}
+              material={mat}
+              position={[b.o[0], b.o[1], b.o[2]]}
+              scale={[b.s, b.s * 0.55, b.s]}
+            />
+          ))}
+        </group>
+      ))}
+    </group>
+  );
+});
+
+const LAMP_SPOTS: Array<[number, number]> = [
+  [4, 6.5],
+  [-2.5, 3.5],
+];
+
+/** Street lamps: dark by day, warm glowing heads at night. */
+const Lamps = memo(function Lamps() {
+  const headMat = useMemo(
+    () =>
+      new THREE.MeshStandardMaterial({
+        color: 0x444444,
+        emissive: 0xffd9a0,
+        emissiveIntensity: 0,
+        toneMapped: false,
+      }),
+    [],
+  );
+  useEffect(() => () => headMat.dispose(), [headMat]);
+  useFrame(() => {
+    headMat.emissiveIntensity = 2.6 * smoothSky.nightK;
+  });
+  return (
+    <group>
+      {LAMP_SPOTS.map(([x, z]) => (
+        <group key={`${x},${z}`} position={[x, 0, z]}>
+          <mesh position={[0, 1.6, 0]} castShadow>
+            <cylinderGeometry args={[0.07, 0.09, 3.2, 6]} />
+            <meshStandardMaterial color={0x37474f} roughness={0.7} />
+          </mesh>
+          <mesh position={[0, 3.3, 0]} material={headMat}>
+            <sphereGeometry args={[0.17, 10, 8]} />
+          </mesh>
+        </group>
+      ))}
+    </group>
+  );
+});
+
 function easeInOutCubic(t: number): number {
   return t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
 }
@@ -1134,6 +1267,8 @@ function VillageSceneInner({ autoRotate, camGoal, onFocus }: VillageSceneProps) 
           <Dynamics />
           <Flows />
           <Starfield />
+          <Clouds />
+          <Lamps />
           <CameraRig camGoal={camGoal} autoRotate={autoRotate} />
           <FpsProbe />
           <Effects degraded={degraded} />
