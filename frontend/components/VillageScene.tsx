@@ -227,6 +227,9 @@ const smoothScene = {
 /** Sky state 0..1, written by Dynamics, read by Starfield/Clouds/Lamps. Plain mutable, zero React state. */
 const smoothSky = { starK: 0, nightK: 0, cloudK: 0 };
 
+/** Shared handle for the instanced solar-panel material (midday sun-glint). */
+const panelGlintMat: { current: THREE.MeshStandardMaterial | null } = { current: null };
+
 type SmoothState = {
   timeHrs: number;
   solarW: number;
@@ -257,6 +260,17 @@ function freshSmooth(): SmoothState {
   };
 }
 
+const SHRUB_SPOTS: Array<[number, number, number]> = [
+  [13, 8, 1],
+  [-12, 10, 0.8],
+  [12, -14, 1.1],
+  [-15, -14, 0.9],
+  [20, 2, 1.2],
+  [-19, 10, 1],
+  [6, -16, 0.85],
+  [-6, 17, 0.95],
+];
+
 const TREE_SPOTS: Array<[number, number, number]> = [
   [-14, -10, 1.2],
   [14, -12, 1.0],
@@ -282,6 +296,8 @@ const POLE_SPOTS: Array<[number, number]> = [
 ];
 
 const HOME_XS = [6, 8.4, 10.8];
+const HOME_WALLS = [0xd7a86e, 0x4fa3a3, 0xe8dcc8];
+const HOME_ROOFS = [0x8d4b2a, 0x6d6d6d, 0x8d4b2a];
 
 /** E-boda ride path endpoints (x, z): staging corner → charger park spot. */
 const BODA_PARK: [number, number] = [1.8, 8.3];
@@ -316,11 +332,48 @@ const StaticWorld = memo(function StaticWorld({ onFocus }: { onFocus: (key: Focu
       {/* Solar array: 6 tilted panels near (-8, 1.2, -4), instanced. */}
       <Instances limit={PANEL_SPOTS.length} castShadow receiveShadow frustumCulled={false}>
         <boxGeometry args={[2, 0.1, 1.4]} />
-        <meshStandardMaterial color={0x16307c} metalness={0.2} roughness={0.35} />
+        <meshStandardMaterial
+          color={0x16307c}
+          metalness={0.2}
+          roughness={0.35}
+          emissive={0x2a4bd0}
+          emissiveIntensity={0}
+          ref={panelGlintMat}
+        />
         {PANEL_SPOTS.map(([x, z]) => (
           <Instance key={`${x},${z}`} position={[x, 1.2, z]} rotation={[-0.5, 0, 0]} />
         ))}
       </Instances>
+      {/* Cell divider cross per panel (reads as cell gaps). */}
+      <Instances limit={PANEL_SPOTS.length} frustumCulled={false}>
+        <boxGeometry args={[0.045, 0.115, 1.42]} />
+        <meshStandardMaterial color={0x0a1f4d} roughness={0.4} />
+        {PANEL_SPOTS.map(([x, z]) => (
+          <Instance key={`v${x},${z}`} position={[x, 1.2, z]} rotation={[-0.5, 0, 0]} />
+        ))}
+      </Instances>
+      <Instances limit={PANEL_SPOTS.length} frustumCulled={false}>
+        <boxGeometry args={[2.02, 0.115, 0.045]} />
+        <meshStandardMaterial color={0x0a1f4d} roughness={0.4} />
+        {PANEL_SPOTS.map(([x, z]) => (
+          <Instance key={`h${x},${z}`} position={[x, 1.2, z]} rotation={[-0.5, 0, 0]} />
+        ))}
+      </Instances>
+      {/* Mounting rails + legs. */}
+      {[-4.6, -3.6].map((z) => (
+        <mesh key={`rail${z}`} position={[-7.8, 0.55, z]} castShadow>
+          <boxGeometry args={[6.6, 0.12, 0.12]} />
+          <meshStandardMaterial color={0x9aa7b4} metalness={0.25} roughness={0.45} />
+        </mesh>
+      ))}
+      {[-10.4, -5.2].map((x) =>
+        [-4.6, -3.6].map((z) => (
+          <mesh key={`leg${x},${z}`} position={[x, 0.27, z]} castShadow>
+            <boxGeometry args={[0.12, 0.55, 0.12]} />
+            <meshStandardMaterial color={0x78909c} metalness={0.2} roughness={0.5} />
+          </mesh>
+        )),
+      )}
 
       {/* Battery hut shell (the glowing charge bar lives in Dynamics). */}
       <mesh position={[-8, 1.1, 4]} castShadow receiveShadow>
@@ -333,11 +386,24 @@ const StaticWorld = memo(function StaticWorld({ onFocus }: { onFocus: (key: Focu
         <boxGeometry args={[1.2, 0.6, 1.2]} />
         <meshStandardMaterial color={0x263238} roughness={0.6} />
       </mesh>
+      {/* ESP32 antenna + red tip light. */}
+      <mesh position={[0.45, 1.05, 0.45]}>
+        <cylinderGeometry args={[0.02, 0.02, 0.9, 6]} />
+        <meshStandardMaterial color={0x37474f} roughness={0.6} />
+      </mesh>
+      <mesh position={[0.45, 1.52, 0.45]}>
+        <sphereGeometry args={[0.055, 8, 8]} />
+        <meshStandardMaterial color={0xff5d5d} emissive={0xff5d5d} emissiveIntensity={1.6} toneMapped={false} />
+      </mesh>
 
       {/* Clinic shell + roof cross (window glow lives in Dynamics). */}
       <mesh position={[8, 1.25, -6]} castShadow receiveShadow>
         <boxGeometry args={[3, 2.5, 3]} />
         <meshStandardMaterial color={0xf5f5f5} roughness={0.8} />
+      </mesh>
+      <mesh position={[8, 2.0, -6]}>
+        <boxGeometry args={[3.04, 0.35, 3.04]} />
+        <meshStandardMaterial color={0x00838f} roughness={0.8} />
       </mesh>
       <mesh position={[8, 2.55, -6]}>
         <boxGeometry args={[0.3, 0.06, 1.2]} />
@@ -347,26 +413,83 @@ const StaticWorld = memo(function StaticWorld({ onFocus }: { onFocus: (key: Focu
         <boxGeometry args={[1.2, 0.06, 0.3]} />
         <meshStandardMaterial color={0xff1744} emissive={0xff1744} emissiveIntensity={0.4} />
       </mesh>
+      {/* Clinic veranda: slab on four posts. */}
+      <mesh position={[8, 2.2, -3.6]} castShadow receiveShadow>
+        <boxGeometry args={[4.2, 0.15, 1.8]} />
+        <meshStandardMaterial color={0x78909c} roughness={0.6} metalness={0.3} />
+      </mesh>
+      {[6.2, 9.8].map((x) =>
+        [-2.9, -4.3].map((z) => (
+          <mesh key={`ver-${x},${z}`} position={[x, 1.1, z]} castShadow>
+            <cylinderGeometry args={[0.07, 0.07, 2.2, 6]} />
+            <meshStandardMaterial color={0x6b4a38} roughness={0.8} />
+          </mesh>
+        )),
+      )}
+      {/* Water tank on a stand (the doc mentions water pumping). */}
+      {[-0.5, 0.5].map((dx) =>
+        [-0.5, 0.5].map((dz) => (
+          <mesh key={`tank-${dx},${dz}`} position={[10.8 + dx, 0.8, -7.5 + dz]} castShadow>
+            <boxGeometry args={[0.12, 1.6, 0.12]} />
+            <meshStandardMaterial color={0x6b4a38} roughness={0.8} />
+          </mesh>
+        )),
+      )}
+      <mesh position={[10.8, 2.15, -7.5]} castShadow receiveShadow>
+        <cylinderGeometry args={[0.7, 0.7, 1.1, 12]} />
+        <meshStandardMaterial color={0xcfd8dc} roughness={0.5} metalness={0.2} />
+      </mesh>
+      <mesh position={[10.8, 2.73, -7.5]} castShadow>
+        <cylinderGeometry args={[0.72, 0.72, 0.08, 12]} />
+        <meshStandardMaterial color={0x0288d1} roughness={0.5} />
+      </mesh>
 
-      {/* Homes shells + roofs. */}
-      {HOME_XS.map((x) => (
+      {/* Homes shells + roofs + doors (varied colors). */}
+      {HOME_XS.map((x, i) => (
         <group key={x}>
           <mesh position={[x, 0.7, 0]} castShadow receiveShadow>
             <boxGeometry args={[1.7, 1.4, 1.7]} />
-            <meshStandardMaterial color={0xd7a86e} roughness={0.9} />
+            <meshStandardMaterial color={HOME_WALLS[i]} roughness={0.9} />
           </mesh>
           <mesh position={[x, 1.9, 0]} rotation={[0, Math.PI / 4, 0]} castShadow>
             <coneGeometry args={[1.4, 1, 4]} />
-            <meshStandardMaterial color={0x8d4b2a} roughness={0.9} />
+            <meshStandardMaterial color={HOME_ROOFS[i]} roughness={0.9} />
+          </mesh>
+          <mesh position={[x - 0.55, 0.45, 0.86]}>
+            <boxGeometry args={[0.5, 0.9, 0.06]} />
+            <meshStandardMaterial color={0x4a2f1d} roughness={0.9} />
           </mesh>
         </group>
       ))}
 
-      {/* Shops body. */}
+      {/* Shops body + painted sign, awnings, crates. */}
       <mesh position={[8, 1, 6]} castShadow receiveShadow>
         <boxGeometry args={[4.5, 2, 2.5]} />
         <meshStandardMaterial color={0xffb74d} roughness={0.85} />
       </mesh>
+      <mesh position={[8, 1.78, 7.26]}>
+        <boxGeometry args={[2.4, 0.4, 0.06]} />
+        <meshStandardMaterial color={0xf5f5f5} roughness={0.8} />
+      </mesh>
+      {[
+        { x: 7, c: 0xc62828 },
+        { x: 9, c: 0x1565c0 },
+      ].map(({ x, c }) => (
+        <mesh key={x} position={[x, 1.52, 7.62]} rotation={[0.42, 0, 0]} castShadow>
+          <boxGeometry args={[1.7, 0.05, 0.95]} />
+          <meshStandardMaterial color={c} roughness={0.85} />
+        </mesh>
+      ))}
+      {[
+        [6.1, 0.25, 7.9],
+        [6.68, 0.25, 7.8],
+        [6.38, 0.76, 7.85],
+      ].map(([x, y, z]) => (
+        <mesh key={`${x},${y}`} position={[x, y, z]} rotation={[0, 0.3, 0]} castShadow receiveShadow>
+          <boxGeometry args={[0.52, 0.52, 0.52]} />
+          <meshStandardMaterial color={0x8d6e4a} roughness={0.9} />
+        </mesh>
+      ))}
 
       {/* Charger post (screen + boda live in Dynamics). */}
       <mesh position={[0, 1, 8]} castShadow receiveShadow>
@@ -398,8 +521,8 @@ const StaticWorld = memo(function StaticWorld({ onFocus }: { onFocus: (key: Focu
         <boxGeometry args={[2.2, 2.6, 1.8]} />
         <meshBasicMaterial />
       </mesh>
-      <mesh position={[8, 1.3, -6]} visible={false} {...cliH}>
-        <boxGeometry args={[3.4, 2.9, 3.4]} />
+      <mesh position={[8, 1.3, -5.2]} visible={false} {...cliH}>
+        <boxGeometry args={[4.4, 2.9, 5.2]} />
         <meshBasicMaterial />
       </mesh>
       {HOME_XS.map((x) => (
@@ -432,6 +555,14 @@ const StaticWorld = memo(function StaticWorld({ onFocus }: { onFocus: (key: Focu
           <Instance key={`${x},${z}`} position={[x, 1.5 * s + terrainH(x, z) - 0.05, z]} scale={[s, 0.35 * s, s]} />
         ))}
       </Instances>
+      {/* Shrubs, planted on the terrain. */}
+      <Instances limit={SHRUB_SPOTS.length} castShadow frustumCulled={false}>
+        <sphereGeometry args={[0.65, 8, 6]} />
+        <meshStandardMaterial color={0x3d6630} roughness={0.95} />
+        {SHRUB_SPOTS.map(([x, z, s]) => (
+          <Instance key={`sh${x},${z}`} position={[x, 0.3 * s + terrainH(x, z), z]} scale={[s, 0.6 * s, s]} />
+        ))}
+      </Instances>
 
       {/* Power poles, instanced: poles + crossbars. */}
       <Instances limit={POLE_SPOTS.length} castShadow frustumCulled={false}>
@@ -454,14 +585,53 @@ const StaticWorld = memo(function StaticWorld({ onFocus }: { onFocus: (key: Focu
 
 const HubLed = memo(function HubLed() {
   const mat = useRef<THREE.MeshStandardMaterial | null>(null);
+  const rings = useRef<Array<THREE.Mesh | null>>([]);
+  const ringMats = useRef<Array<THREE.MeshBasicMaterial | null>>([]);
   useFrame(({ clock }) => {
     if (mat.current !== null) mat.current.emissiveIntensity = 1 + Math.sin(clock.elapsedTime * 5);
+    // Optimizer heartbeat: expanding rings every 2 s.
+    const t = clock.elapsedTime;
+    for (let i = 0; i < 3; i += 1) {
+      const phase = (t / 2 + i / 3) % 1;
+      const m = rings.current[i];
+      const mm = ringMats.current[i];
+      if (m !== null && m !== undefined) {
+        const s = 0.5 + phase * 2.4;
+        m.scale.set(s, s, s);
+        m.visible = phase < 0.98;
+      }
+      if (mm !== null && mm !== undefined) mm.opacity = (1 - phase) * 0.45;
+    }
   });
   return (
-    <mesh position={[0, 0.65, 0]}>
-      <boxGeometry args={[0.3, 0.1, 0.3]} />
-      <meshStandardMaterial ref={mat} color={0x00e676} emissive={0x00e676} emissiveIntensity={1} toneMapped={false} />
-    </mesh>
+    <group>
+      <mesh position={[0, 0.65, 0]}>
+        <boxGeometry args={[0.3, 0.1, 0.3]} />
+        <meshStandardMaterial ref={mat} color={0x00e676} emissive={0x00e676} emissiveIntensity={1} toneMapped={false} />
+      </mesh>
+      {[0, 1, 2].map((i) => (
+        <mesh
+          key={i}
+          ref={(m) => {
+            rings.current[i] = m;
+          }}
+          position={[0, 0.09, 0]}
+          rotation={[-Math.PI / 2, 0, 0]}
+        >
+          <ringGeometry args={[0.9, 1.0, 40]} />
+          <meshBasicMaterial
+            ref={(m) => {
+              ringMats.current[i] = m;
+            }}
+            color={0x35d3ff}
+            transparent
+            opacity={0}
+            toneMapped={false}
+            depthWrite={false}
+          />
+        </mesh>
+      ))}
+    </group>
   );
 });
 
@@ -658,6 +828,10 @@ const Dynamics = memo(function Dynamics() {
     if (moonMat.current !== null) {
       moonMat.current.opacity = Math.max(0, Math.min(1, (nightK - 0.2) * 2.2)) * (1 - 0.85 * s.cloudMix);
     }
+    // Midday sun-glint on the panels (peaks at solar noon, gone under cloud).
+    if (panelGlintMat.current !== null) {
+      panelGlintMat.current.emissiveIntensity = Math.max(0, day - 0.75) * 2.4 * (1 - 0.9 * s.cloudMix);
+    }
     smoothSky.starK = Math.max(0, Math.min(1, (nightK - 0.3) * 2.5)) * (1 - 0.9 * s.cloudMix);
     smoothSky.nightK = nightK;
     smoothSky.cloudK = s.cloudMix;
@@ -824,7 +998,7 @@ const Dynamics = memo(function Dynamics() {
         />
       </mesh>
       {HOME_XS.map((x, i) => (
-        <mesh key={x} name={`Home_Window_${i}`} position={[x, 0.8, 0.86]}>
+        <mesh key={x} name={`Home_Window_${i}`} position={[x + 0.3, 0.8, 0.86]}>
           <boxGeometry args={HOME_WIN_ARGS} />
           <meshStandardMaterial
             ref={(m) => {
@@ -896,22 +1070,24 @@ const Dynamics = memo(function Dynamics() {
   );
 });
 
+type FlowVia = readonly [number, number, number];
 const FLOW_DEFS = [
-  { a: [-8, 1.3, -4] as const, b: [0, 0.6, 0] as const, color: 0xffd54f, key: 'solarW' as const },
+  { a: [-8, 1.3, -4] as const, b: [0, 0.6, 0] as const, via: [-3, 4, -4] as const, color: 0xffd54f, key: 'solarW' as const },
   { a: [-8, 1.2, 4] as const, b: [0, 0.6, 0] as const, color: 0x66bb6a, key: 'battNet' as const },
-  { a: [0, 0.6, 0] as const, b: [8, 1, -4.4] as const, color: 0xff5252, key: 'clinic' as const },
-  { a: [0, 0.6, 0] as const, b: [8.4, 0.8, 0.9] as const, color: 0xffffff, key: 'homes' as const },
-  { a: [0, 0.6, 0] as const, b: [8, 1, 7.2] as const, color: 0x42a5f5, key: 'shops' as const },
-  { a: [0, 0.6, 0] as const, b: [0, 1.2, 8.3] as const, color: 0x00e5ff, key: 'ev' as const },
-];
+  { a: [0, 0.6, 0] as const, b: [8, 1, -4.4] as const, via: [4, 4, -2] as const, color: 0xff5252, key: 'clinic' as const },
+  { a: [0, 0.6, 0] as const, b: [8.4, 0.8, 0.9] as const, via: [3, 4, 5] as const, color: 0xffffff, key: 'homes' as const },
+  { a: [0, 0.6, 0] as const, b: [8, 1, 7.2] as const, via: [0, 4, 3] as const, color: 0x42a5f5, key: 'shops' as const },
+  { a: [0, 0.6, 0] as const, b: [0, 1.2, 8.3] as const, via: [0, 4, 3] as const, color: 0x00e5ff, key: 'ev' as const },
+] satisfies Array<{ a: FlowVia; b: FlowVia; via?: FlowVia; color: number; key: keyof typeof smoothScene }>;
 const DOTS_PER_FLOW = 8;
 const FLOW_COUNT = FLOW_DEFS.length;
 const DOT_COUNT = FLOW_COUNT * DOTS_PER_FLOW;
 
 /**
  * Energy-flow particles: ONE InstancedMesh (48 dots, per-instance color) plus
- * 6 static line segments, driven by a single `useFrame` from the damped
- * `smoothScene` watts. Negative watts reverse the drift (battery charging).
+ * 6 static cable tubes draped hub→pole-top→building, driven by a single
+ * `useFrame` from the damped `smoothScene` watts. Negative watts reverse the
+ * drift (battery charging).
  */
 const Flows = memo(function Flows() {
   const mesh = useMemo(() => {
@@ -942,36 +1118,42 @@ const Flows = memo(function Flows() {
     [mesh],
   );
 
-  const lines = useMemo(() => {
-    const grp = new THREE.Group();
-    const mat = new THREE.LineBasicMaterial({ color: 0x888888, transparent: true, opacity: 0.45 });
-    for (const f of FLOW_DEFS) {
-      const g = new THREE.BufferGeometry().setFromPoints([
-        new THREE.Vector3(f.a[0], f.a[1], f.a[2]),
-        new THREE.Vector3(f.b[0], f.b[1], f.b[2]),
-      ]);
-      grp.add(new THREE.Line(g, mat));
-    }
-    return grp;
-  }, []);
-  useEffect(
-    () => () => {
-      for (const o of lines.children) {
-        if (o instanceof THREE.Line) o.geometry.dispose();
-      }
-      const first = lines.children[0] as THREE.Line | undefined;
-      if (first !== undefined) (first.material as THREE.Material).dispose();
-    },
-    [lines],
+  // Cables drape hub→pole-top→building; particles ride the same curves.
+  const curves = useMemo(
+    () =>
+      FLOW_DEFS.map((f) => {
+        const pts = [new THREE.Vector3(f.a[0], f.a[1], f.a[2])];
+        if (f.via !== undefined) pts.push(new THREE.Vector3(f.via[0], f.via[1], f.via[2]));
+        else {
+          const mid = new THREE.Vector3(f.a[0], f.a[1], f.a[2])
+            .add(new THREE.Vector3(f.b[0], f.b[1], f.b[2]))
+            .multiplyScalar(0.5);
+          mid.y = Math.min(f.a[1], f.b[1]) + 0.8;
+          pts.push(mid);
+        }
+        pts.push(new THREE.Vector3(f.b[0], f.b[1], f.b[2]));
+        return new THREE.CatmullRomCurve3(pts);
+      }),
+    [],
   );
 
-  const ends = useMemo(
-    () =>
-      FLOW_DEFS.map((f) => ({
-        a: new THREE.Vector3(f.a[0], f.a[1], f.a[2]),
-        b: new THREE.Vector3(f.b[0], f.b[1], f.b[2]),
-      })),
-    [],
+  const cables = useMemo(() => {
+    const grp = new THREE.Group();
+    const mat = new THREE.MeshBasicMaterial({ color: 0x1c2126 });
+    curves.forEach((c) => {
+      grp.add(new THREE.Mesh(new THREE.TubeGeometry(c, 20, 0.035, 6), mat));
+    });
+    return grp;
+  }, [curves]);
+  useEffect(
+    () => () => {
+      for (const o of cables.children) {
+        if (o instanceof THREE.Mesh) o.geometry.dispose();
+      }
+      const first = cables.children[0] as THREE.Mesh | undefined;
+      if (first !== undefined) (first.material as THREE.Material).dispose();
+    },
+    [cables],
   );
   const phases = useRef<number[]>([0, 0, 0, 0, 0, 0]);
   const speeds = useRef<number[]>([0, 0, 0, 0, 0, 0]);
@@ -985,10 +1167,10 @@ const Flows = memo(function Flows() {
       const sp = THREE.MathUtils.damp(speeds.current[i], target, 3, dt);
       speeds.current[i] = sp;
       phases.current[i] = (phases.current[i] + dt * sp + 1) % 1;
-      const { a, b } = ends[i];
+      const curve = curves[i];
       const sc = Math.max(0.0001, Math.min(1, Math.abs(sp) * 2.5));
       for (let j = 0; j < DOTS_PER_FLOW; j += 1) {
-        dummy.position.lerpVectors(a, b, (phases.current[i] + j / DOTS_PER_FLOW) % 1);
+        curve.getPoint((phases.current[i] + j / DOTS_PER_FLOW) % 1, dummy.position);
         dummy.scale.setScalar(sc);
         dummy.updateMatrix();
         mesh.setMatrixAt(i * DOTS_PER_FLOW + j, dummy.matrix);
@@ -999,7 +1181,7 @@ const Flows = memo(function Flows() {
 
   return (
     <group>
-      <primitive object={lines} />
+      <primitive object={cables} />
       <primitive object={mesh} />
     </group>
   );
@@ -1154,6 +1336,12 @@ const Lamps = memo(function Lamps() {
             <sphereGeometry args={[0.17, 10, 8]} />
           </mesh>
         </group>
+      ))}
+      {/* Door lamps above each home entrance (share the night-driven glow). */}
+      {HOME_XS.map((x) => (
+        <mesh key={`doorlamp${x}`} position={[x - 0.55, 1.2, 0.88]} material={headMat}>
+          <sphereGeometry args={[0.07, 8, 6]} />
+        </mesh>
       ))}
     </group>
   );
