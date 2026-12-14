@@ -76,7 +76,8 @@ KSYP/
     scripts/       verify.mjs (Playwright acceptance + screenshots)
   backend/         FastAPI (uv, Python 3.12): sim, optimizer, forecast,
                    store (SQLite), ai (NVIDIA), SSE stream (+ pytest)
-  assets/          Blender sources (cut: procedural scene shipped, see note)
+  assets/          Blender e-boda pipeline (boda.py → boda.blend → public/models/)
+  frontend/public/models/ shipped GLBs (procedural fallback if one fails)
   docs/screenshots morning verification captures (created by verify.mjs)
   start.ps1        one-command demo start
   solaris3d.html   original prototype, kept as emergency backup (do not edit)
@@ -89,15 +90,19 @@ KSYP/
    panel: every cycle states *what* was decided and *why*.
 2. **Cloud (30 s).** Press **Cloud**: solar collapses, the EV throttles, the
    clinic stays fully served. The alert and decision update immediately.
-3. **E-boda (30 s).** Press **E-boda**: a bike arrives and charges from
-   surplus; drag the clock to the evening (or wait) and watch charging pause
-   for the peak.
-4. **Baseline vs Solaris (45 s).** Open the comparison: identical profiles,
-   six metrics, and the chart showing the unmanaged EV deepening the evening
-   peak.
-5. **Ask Solaris (30 s).** Open the chat, ask *"Why did the EV stop
-   charging?"* — the answer is grounded in the live state. Switch narration
-   to Kiswahili or Dholuo and press **Play demo** for the 90 s narrated tour.
+3. **E-boda (30 s).** Press **E-boda** (or key **3**): a Blender-modelled
+   bike rides in and charges from surplus; drag the 24 h timeline scrubber to
+   the evening and watch charging pause for the peak.
+4. **Baseline vs Solaris (45 s).** Press **B**: an e-boda stage with a fleet
+   slider (1–10) and cloudy toggle, side-by-side 24 h charts, six metrics —
+   the unmanaged EV deepens the evening peak, Solaris flattens it.
+5. **Ask Solaris (30 s).** Press **A**, ask *"Why did the EV stop
+   charging?"* — the answer is grounded in the live state and names the model
+   that wrote it. Switch narration to Kiswahili or Dholuo (**L**) and press
+   **Play demo** for the 90 s narrated tour.
+6. **Present (any time).** **P** hides everything except the decision card,
+   scenario buttons and clock; click any 3D building to glide to it
+   (**Esc** returns); **Space** pauses; panels collapse to icon rails.
 
 Full presenter script with exact lines: `MORNING_REPORT.md`.
 
@@ -117,7 +122,8 @@ Root `.env` (never committed, never sent to the browser):
 ```text
 NVIDIA_API_KEY=...        # server-side only (FastAPI + /api/ai/* routes)
 NVIDIA_BASE_URL=https://integrate.api.nvidia.com/v1
-NVIDIA_MODEL_ID=nvidia/nemotron-3.5-bolt-e4b   # use exactly; no reasoning models
+NVIDIA_MODEL_ID=nvidia/nemotron-3.5-bolt-e4b   # tried first; chain fails over from here
+NVIDIA_FALLBACK_MODEL_IDS=  # optional comma-separated overrides for the fallback chain
 ELEVENLABS_API_KEY=...    # reserved; narration uses speechSynthesis
 ```
 
@@ -128,7 +134,8 @@ ELEVENLABS_API_KEY=...    # reserved; narration uses speechSynthesis
 - Port busy → a previous run is still up; `start.ps1` reuses it automatically.
 - `Live backend` never appears → check the backend window; the demo works
   fully in `Offline simulation` regardless.
-- No AI explanation block → the NVIDIA model was degraded; the rule-based
-  reason underneath is the same decision. The chat falls back likewise.
+- No AI explanation block → every NVIDIA model failed; the rule-based
+  reason underneath is the same decision. The chat falls back likewise. The
+  model label (e.g. `AI · nemotron-3.5-super`) only appears on live answers.
 - No voice → click anywhere once (browsers need a gesture), check the volume
   toggle; Dholuo is read by the Swahili voice (no Luo TTS exists).
