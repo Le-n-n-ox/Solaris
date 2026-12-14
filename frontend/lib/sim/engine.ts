@@ -326,32 +326,147 @@ export interface ComparisonResult {
   forecast: { t: number; demand: number; solar: number; persistDemand: number }[];
 }
 
-/**
- * Run both modes on an identical representative 24 h simulation day:
- * EV sessions at 09:00 and 17:30, a demand spike 10:00-10:20 with a
- * cloud passage 10:00-10:30 on top of it (a realistic stress overlap).
- * Step: 1 minute.
- *
- * Sizing note: the comparison uses a 6 kWh store starting at 80% so the
- * simulated day is energy-viable (daily load ~7.3 kWh against ~3.1 kWh of
- * solar plus stored energy). The live demo keeps the prototype's 2 kWh
- * battery. Both modes face identical profiles and identical storage.
- */
-export const COMPARISON_BATT_WH = 6000;
-export const COMPARISON_START_SOC = 80;
+/* ------------------------------------------------------------------ */
+/* E-boda stage comparison day (doc §1.2 / Figure 1, metrics §4.2).    */
+/*                                                                     */
+/* The old comparison ran one 150 W bike against ~400 W of community   */
+/* load, which never stresses the system the way §1.2 describes. This  */
+/* scenario models an e-boda STAGE with a fleet of bikes: most riders  */
+/* return and plug in over 17:00-19:30, one bike charges on a midday   */
+/* break, and a sunny midday produces real surplus that is curtailed   */
+/* when nothing uses it.                                               */
+/*                                                                     */
+/* Both modes face identical solar, identical community load, identical */
+/* hardware (2.0 kWp solar, 5 kWh store, 400 W battery power limit)    */
+/* and identical per-bike energy needs. The ONLY differences are the   */
+/* treatment under test:                                               */
+/*  - Unmanaged: every bike charges at full power the moment it plugs  */
+/*    in (§4.2 "first-come service"), battery with no floor.           */
+/*  - Solaris: flexible sessions are scheduled into the midday surplus */
+/*    window, evening charging is throttled by the §3.5 allocator, and */
+/*    the 20% battery reserve is protected.                            */
+/* Every sizing value below is echoed to the panel via FleetAssumptions */
+/* so judges see all assumptions next to the numbers. All simulation.  */
+/* ------------------------------------------------------------------ */
 
-export function runComparison(): ComparisonResult {
+/** Fleet scenario sizing. Shown verbatim in the panel — keep in sync. */
+export const FLEET_DEFAULT_BIKES = 6;
+export const FLEET_MAX_BIKES = 10;
+export const FLEET_KWH_PER_BIKE = 0.6;
+export const FLEET_CHARGER_W = 150;
+export const FLEET_MIDDAY_PLUG_HRS = 12; // the daily midday-break bike (both modes)
+/** Flexible sessions Solaris moves here; staggered by FLEET_FLEX_STEP. */
+export const FLEET_FLEX_START_HRS = 11.5;
+export const FLEET_FLEX_STEP_HRS = 0.75;
+export const FLEET_MAX_FLEX = 3;
+export const FLEET_EVE_START_HRS = 17;
+export const FLEET_EVE_END_HRS = 19.5;
+export const COMPARISON_BATT_WH = 5000;
+export const COMPARISON_START_SOC = 60;
+export const COMPARISON_SOLAR_WP = 2000;
+export const COMPARISON_CLOUD_FACTOR = 0.25; // same overcast factor as the live profiles
+
+export interface FleetOptions {
+  /** Number of e-bodas at the stage, clamped to 1-10. Default 6. */
+  bikes?: number;
+  /** Overcast day: solar scaled by 0.25 all day. Default false. */
+  cloudy?: boolean;
+}
+
+export interface FleetAssumptions {
+  bikes: number;
+  kwhPerBike: number;
+  chargerW: number;
+  middayBikes: number;
+  /** Evening sessions Solaris reschedules into the midday surplus window. */
+  flexShifted: number;
+  eveningBikesUnmanaged: number;
+  eveningBikesSolaris: number;
+  middayWindow: string;
+  eveningWindow: string;
+  batteryKwh: number;
+  startSocPct: number;
+  solarKwp: number;
+  cloudy: boolean;
+}
+
+export interface FleetDayPoint {
+  t: string;
+  solar: number;
+  community: number;
+  total: number;
+}
+
+export interface FleetComparisonResult extends ComparisonResult {
+  unmanagedDay: FleetDayPoint[];
+  managedDay: FleetDayPoint[];
+  assumptions: FleetAssumptions;
+}
+
+export function clampFleetSize(n: number): number {
+  if (!Number.isFinite(n)) return FLEET_DEFAULT_BIKES;
+  return Math.min(FLEET_MAX_BIKES, Math.max(1, Math.round(n)));
+}
+
+/** About a third of the fleet is flexible, up to FLEET_MAX_FLEX bikes. */
+export function flexShiftCount(nBikes: number): number {
+  return Math.min(FLEET_MAX_FLEX, Math.floor(clampFleetSize(nBikes) / 3));
+}
+
+/**
+ * Deterministic plug-in hour per bike (no randomness: identical inputs must
+ * give identical days). Bike 0 always takes the midday break; in Solaris
+ * mode the flexible bikes also plug in midday instead of the evening.
+ */
+export function fleetPlugHours(nBikes: number, managed: boolean): number[] {
+  const n = clampFleetSize(nBikes);
+  const flex = managed ? flexShiftCount(n) : 0;
+  const plugs: number[] = [FLEET_MIDDAY_PLUG_HRS];
+  for (let i = 0; i < flex; i++) plugs.push(FLEET_FLEX_START_HRS + i * FLEET_FLEX_STEP_HRS);
+  const evening = n - plugs.length;
+  for (let k = 0; k < evening; k++) {
+    const plug =
+      evening === 1
+        ? (FLEET_EVE_START_HRS + FLEET_EVE_END_HRS) / 2
+        : FLEET_EVE_START_HRS + ((FLEET_EVE_END_HRS - FLEET_EVE_START_HRS) * k) / (evening - 1);
+    plugs.push(plug);
+  }
+  return plugs;
+}
+
+/** Same sine daylight shape as the live profiles, scaled to the stage array. */
+export function comparisonSolar(h: number, cloudy: boolean): number {
+  const day = Math.max(0, Math.sin(((h - 6) / 12) * Math.PI));
+  return COMPARISON_SOLAR_WP * day * (cloudy ? COMPARISON_CLOUD_FACTOR : 1);
+}
+
+function fmtHour(h: number): string {
+  return `${String(Math.floor(h)).padStart(2, "0")}:00`;
+}
+
+/**
+ * Run both modes on the e-boda stage day. Step: 1 minute.
+ *
+ * Metric bases (doc §4.2): daytime share and EV solar share are shares of
+ * SERVED energy; peak-to-average is a ratio of REQUESTED demand (the doc
+ * says "peak-to-average demand ratio"); the rest are physical outcomes.
+ */
+export function runComparisonWithFleet(opts: FleetOptions = {}): FleetComparisonResult {
+  const bikes = clampFleetSize(opts.bikes ?? FLEET_DEFAULT_BIKES);
+  const cloudy = opts.cloudy ?? false;
   const dtH = 1 / 60;
   const steps = 24 * 60;
 
   function simulate(managed: boolean): {
     m: MetricSet;
-    hourlyLoad: number[];
+    hourlyServed: number[];
+    hourlyRequested: number[];
     hourlySolar: number[];
+    hourlyCommunity: number[];
   } {
+    const plugs = fleetPlugHours(bikes, managed);
+    const remaining = plugs.map(() => FLEET_KWH_PER_BIKE * 1000);
     let soc = COMPARISON_START_SOC;
-    let evReqW = 0;
-    let evDoneWh = 0;
     let servedDay = 0;
     let servedNight = 0;
     let curtailed = 0;
@@ -360,21 +475,21 @@ export function runComparison(): ComparisonResult {
     let evWh = 0;
     let evSolarWh = 0;
     let unservedCrit = 0;
-    const hourlyLoad = new Array<number>(24).fill(0);
+    const hourlyServed = new Array<number>(24).fill(0);
+    const hourlyRequested = new Array<number>(24).fill(0);
     const hourlySolar = new Array<number>(24).fill(0);
+    const hourlyCommunity = new Array<number>(24).fill(0);
 
     for (let s = 0; s < steps; s++) {
       const h = s / 60;
-      const cloud = h >= 10 && h < 10.5;
-      const spike = h >= 10 && h < 10 + 1 / 3;
-      const session = (h >= 9 && h < 11) || (h >= 17.5 && h < 19.5);
-      if (session && evReqW === 0 && evDoneWh === 0) evReqW = EV_REQ_W;
-      if (!session) {
-        evReqW = 0;
-        evDoneWh = 0;
+      const solar = comparisonSolar(h, cloudy);
+      const community = CLINIC_W + homesProfile(h) + shopsProfile(h, false);
+      let active = 0;
+      for (let i = 0; i < plugs.length; i++) {
+        if (h >= plugs[i] && remaining[i] > 1e-9) active++;
       }
-      const solar = solarProfile(h, cloud);
-      const req: ZoneRequest = { clinic: CLINIC_W, homes: homesProfile(h), shops: shopsProfile(h, spike), ev: evReqW };
+      const evReq = FLEET_CHARGER_W * active;
+      const req: ZoneRequest = { clinic: CLINIC_W, homes: homesProfile(h), shops: shopsProfile(h, false), ev: evReq };
 
       let a: Allocation;
       let curtW: number;
@@ -389,12 +504,15 @@ export function runComparison(): ComparisonResult {
       }
       const served = a.clinic + a.homes + a.shops + a.ev;
 
-      if (evReqW > 0) {
+      if (active > 0 && a.ev > 0) {
+        // Served EV power is shared evenly across plugged-in unfinished bikes.
+        const share = (a.ev * dtH) / active;
+        for (let i = 0; i < plugs.length; i++) {
+          if (h >= plugs[i] && remaining[i] > 1e-9) remaining[i] = Math.max(0, remaining[i] - share);
+        }
         const frac = served > 0 ? Math.min(1, solar / served) : 0;
-        evDoneWh += a.ev * dtH;
         evWh += a.ev * dtH;
         evSolarWh += a.ev * frac * dtH;
-        if (evDoneWh >= EV_SESSION_WH) evReqW = 0;
       }
 
       const ceil = managed ? SOC_CEIL : 100;
@@ -406,42 +524,84 @@ export function runComparison(): ComparisonResult {
       if (h >= 6 && h < 18) servedDay += served * dtH;
       else servedNight += served * dtH;
       const bucket = Math.floor(h);
-      hourlyLoad[bucket] += (served * dtH) / 1; // Wh in this hour -> avg W
-      hourlySolar[bucket] += (solar * dtH) / 1;
+      hourlyServed[bucket] += served * dtH; // Wh in this hour -> avg W
+      hourlyRequested[bucket] += (community + evReq) * dtH;
+      hourlySolar[bucket] += solar * dtH;
+      hourlyCommunity[bucket] += community * dtH;
     }
 
     const total = servedDay + servedNight;
-    const mean = hourlyLoad.reduce((x, y) => x + y, 0) / 24;
+    const meanReq = hourlyRequested.reduce((x, y) => x + y, 0) / 24;
     return {
       m: {
         daytimeSharePct: total > 0 ? (servedDay / total) * 100 : 0,
         curtailedKwh: curtailed / 1000,
-        peakAvgRatio: mean > 0 ? Math.max(...hourlyLoad) / mean : 0,
+        peakAvgRatio: meanReq > 0 ? Math.max(...hourlyRequested) / meanReq : 0,
         maxDodPct: 100 - minSoc,
         fullCycles: throughput / COMPARISON_BATT_WH / 2,
         evSolarSharePct: evWh > 0 ? (evSolarWh / evWh) * 100 : 0,
         unservedCriticalKwh: unservedCrit / 1000,
       },
-      hourlyLoad,
+      hourlyServed,
+      hourlyRequested,
       hourlySolar,
+      hourlyCommunity,
     };
   }
 
   const s = simulate(true);
   const b = simulate(false);
-  const peak: ComparisonDay[] = s.hourlyLoad.map((v, i) => ({
-    t: `${String(i).padStart(2, "0")}:00`,
+  const peak: ComparisonDay[] = s.hourlyServed.map((v, i) => ({
+    t: fmtHour(i),
     solaris: Math.round(v),
-    baseline: Math.round(b.hourlyLoad[i]),
+    baseline: Math.round(b.hourlyServed[i]),
   }));
+  const toDay = (r: { hourlySolar: number[]; hourlyCommunity: number[]; hourlyRequested: number[] }): FleetDayPoint[] =>
+    r.hourlySolar.map((v, i) => ({
+      t: fmtHour(i),
+      solar: Math.round(v),
+      community: Math.round(r.hourlyCommunity[i]),
+      total: Math.round(r.hourlyRequested[i]),
+    }));
   // Forecast view reuses the representative day: demand + persistence baseline.
-  const forecast = s.hourlyLoad.flatMap((v, i) =>
+  const forecast = s.hourlyRequested.flatMap((v, i) =>
     [0, 15, 30, 45].map((m) => ({
       t: i + m / 60,
       demand: v,
       solar: s.hourlySolar[i],
-      persistDemand: i === 0 ? v : s.hourlyLoad[i - 1],
+      persistDemand: i === 0 ? v : s.hourlyRequested[i - 1],
     })),
   );
-  return { solaris: s.m, baseline: b.m, peak, forecast };
+  const flex = flexShiftCount(bikes);
+  return {
+    solaris: s.m,
+    baseline: b.m,
+    peak,
+    forecast,
+    unmanagedDay: toDay(b),
+    managedDay: toDay(s),
+    assumptions: {
+      bikes,
+      kwhPerBike: FLEET_KWH_PER_BIKE,
+      chargerW: FLEET_CHARGER_W,
+      middayBikes: 1,
+      flexShifted: flex,
+      eveningBikesUnmanaged: bikes - 1,
+      eveningBikesSolaris: bikes - 1 - flex,
+      middayWindow: "11:30–14:30",
+      eveningWindow: "17:00–19:30",
+      batteryKwh: COMPARISON_BATT_WH / 1000,
+      startSocPct: COMPARISON_START_SOC,
+      solarKwp: COMPARISON_SOLAR_WP / 1000,
+      cloudy,
+    },
+  };
+}
+
+/**
+ * Zero-arg comparison for existing callers (useSolaris). Runs the stage day
+ * at default settings (6 e-bodas, sunny).
+ */
+export function runComparison(): ComparisonResult {
+  return runComparisonWithFleet({});
 }

@@ -118,7 +118,7 @@ export default function DashboardPage(): React.JSX.Element {
               <DecisionPanel
                 latest={latest}
                 history={s.snap.decisions}
-                ai={s.ai && !s.ai.fallback ? { headline: s.ai.headline, reason: s.ai.reason } : null}
+                ai={s.ai && !s.ai.fallback ? { headline: s.ai.headline, reason: s.ai.reason, model: s.ai.model } : null}
               />
               <LiveEnergy solarW={s.snap.solarW} soc={s.snap.soc} alloc={s.snap.alloc} req={s.snap.req} history={s.history} />
             </div>
@@ -194,12 +194,11 @@ export default function DashboardPage(): React.JSX.Element {
                 <X size={18} />
               </button>
             </div>
-            <BaselinePanel solaris={s.comparison.solaris} baseline={s.comparison.baseline} peak={s.comparison.peak} />
+            <BaselinePanel />
             <p className="mt-3 text-[11px] leading-relaxed text-[#9aa7b4]">
-              Both modes ran on an identical representative 24 h simulation day (EV sessions 09:00 and
-              17:30, demand spike plus cloud passage 10:00–10:30, 6 kWh store from 80%). Unmanaged mode
-              charges the EV at full power on arrival; Solaris throttles flexible loads and preserves the
-              battery for the evening peak while the clinic stays fully served.
+              E-boda stage day (sim): drag the slider to grow the fleet and watch the gap change. All
+              sizing assumptions are listed inside the panel; both modes share identical solar,
+              community load, hardware and per-bike energy need.
             </p>
           </div>
         </div>

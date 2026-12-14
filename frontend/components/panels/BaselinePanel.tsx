@@ -1,25 +1,29 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Scale } from 'lucide-react';
 import {
+  Area,
   CartesianGrid,
+  ComposedChart,
   Line,
-  LineChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from 'recharts';
+import {
+  FLEET_MAX_BIKES,
+  runComparisonWithFleet,
+  type FleetDayPoint,
+} from '../../lib/sim/engine';
 import type { MetricSet } from './types';
 
-type PeakPoint = { t: string; solaris: number; baseline: number };
-
-type BaselinePanelProps = {
-  solaris: MetricSet;
-  baseline: MetricSet;
-  peak: PeakPoint[];
-};
+const SOLAR_COLOR = '#f5b301';
+const COMMUNITY_COLOR = '#35d3ff';
+const SOLARIS_COLOR = '#3ddc84';
+const UNMANAGED_COLOR = '#ff5d5d';
+const MUTED = '#9aa7b4';
 
 type MetricDef = {
   key: keyof MetricSet;
@@ -30,13 +34,33 @@ type MetricDef = {
 };
 
 const METRICS: MetricDef[] = [
-  { key: 'daytimeSharePct', label: 'Daytime load share', unit: '%', decimals: 1, higherBetter: true },
+  { key: 'daytimeSharePct', label: 'Daytime load share (served)', unit: '%', decimals: 1, higherBetter: true },
   { key: 'curtailedKwh', label: 'Curtailed solar', unit: 'kWh', decimals: 2, higherBetter: false },
-  { key: 'peakAvgRatio', label: 'Peak-to-average ratio', unit: '×', decimals: 2, higherBetter: false },
+  { key: 'peakAvgRatio', label: 'Peak-to-average ratio (demand)', unit: '×', decimals: 2, higherBetter: false },
   { key: 'maxDodPct', label: 'Battery max depth of discharge', unit: '%', decimals: 0, higherBetter: false },
   { key: 'evSolarSharePct', label: 'Solar share of EV charging', unit: '%', decimals: 0, higherBetter: true },
   { key: 'unservedCriticalKwh', label: 'Unserved critical energy', unit: 'kWh', decimals: 2, higherBetter: false },
 ];
+
+type Verdict = 'better' | 'worse' | 'tie';
+
+function deltaFor(s: number, b: number, unit: string, higherBetter: boolean): { text: string; verdict: Verdict } {
+  if (Math.abs(s - b) <= 1e-9 * Math.max(1, Math.abs(b))) return { text: '—', verdict: 'tie' };
+  const verdict: Verdict = higherBetter ? (s > b ? 'better' : 'worse') : s < b ? 'better' : 'worse';
+  if (Math.abs(b) < 1e-9) {
+    const sign = s > b ? '+' : '−';
+    return { text: `${sign}${Math.abs(s - b).toFixed(2)} ${unit}`, verdict };
+  }
+  const pct = ((s - b) / Math.abs(b)) * 100;
+  const sign = pct > 0 ? '+' : '−';
+  return { text: `${sign}${Math.abs(pct).toFixed(0)}%`, verdict };
+}
+
+const VERDICT_STYLE: Record<Verdict, { color: string; border: string; background: string }> = {
+  better: { color: SOLARIS_COLOR, border: 'rgba(61,220,132,0.4)', background: 'rgba(61,220,132,0.10)' },
+  worse: { color: UNMANAGED_COLOR, border: 'rgba(255,93,93,0.4)', background: 'rgba(255,93,93,0.10)' },
+  tie: { color: MUTED, border: 'rgba(255,255,255,0.12)', background: 'rgba(255,255,255,0.04)' },
+};
 
 type TipEntry = { name?: string; value?: number | string; color?: string };
 type TipProps = { active?: boolean; payload?: TipEntry[]; label?: number | string };
@@ -63,8 +87,80 @@ function ChartTip({ active, payload, label }: TipProps) {
   );
 }
 
-export function BaselinePanel({ solaris, baseline, peak }: BaselinePanelProps) {
-  const [showBaseline, setShowBaseline] = useState(true);
+function DayChart({ title, accent, data }: { title: string; accent: string; data: FleetDayPoint[] }) {
+  return (
+    <div className="min-w-0">
+      <div className="mb-1 flex items-center gap-2">
+        <span className="inline-block h-2 w-2 rounded-full" style={{ background: accent }} />
+        <h3 className="font-display text-sm font-semibold text-[#eef2f6]">{title}</h3>
+        <span className="font-body rounded border border-[rgba(255,255,255,0.12)] px-1 py-px text-[10px] tracking-wider text-[#9aa7b4] uppercase">
+          sim
+        </span>
+      </div>
+      <div className="h-44 w-full">
+        <ResponsiveContainer width="100%" height="100%">
+          <ComposedChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: -12 }}>
+            <CartesianGrid stroke="rgba(255,255,255,0.08)" vertical={false} />
+            <XAxis
+              dataKey="t"
+              interval={3}
+              tick={{ fill: MUTED, fontSize: 10 }}
+              axisLine={{ stroke: 'rgba(255,255,255,0.08)' }}
+              tickLine={false}
+            />
+            <YAxis
+              tick={{ fill: MUTED, fontSize: 10 }}
+              axisLine={false}
+              tickLine={false}
+              tickFormatter={(v: number) => `${v >= 1000 ? `${v / 1000}k` : v}`}
+            />
+            <Tooltip content={<ChartTip />} />
+            <Area
+              type="monotone"
+              dataKey="solar"
+              name="Solar"
+              stroke={SOLAR_COLOR}
+              fill={SOLAR_COLOR}
+              fillOpacity={0.22}
+              strokeWidth={1.5}
+              dot={false}
+              isAnimationActive={false}
+            />
+            <Line
+              type="monotone"
+              dataKey="community"
+              name="Community"
+              stroke={COMMUNITY_COLOR}
+              strokeWidth={1.5}
+              dot={false}
+              isAnimationActive={false}
+            />
+            <Line
+              type="monotone"
+              dataKey="total"
+              name="Load + EV"
+              stroke={accent}
+              strokeWidth={2}
+              dot={false}
+              isAnimationActive={false}
+            />
+          </ComposedChart>
+        </ResponsiveContainer>
+      </div>
+      <div className="font-body mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-[#9aa7b4]">
+        <span><span style={{ color: SOLAR_COLOR }}>▮</span> Solar</span>
+        <span><span style={{ color: COMMUNITY_COLOR }}>─</span> Community</span>
+        <span><span style={{ color: accent }}>─</span> Load + EV</span>
+      </div>
+    </div>
+  );
+}
+
+export function BaselinePanel() {
+  const [bikes, setBikes] = useState(6);
+  const [cloudy, setCloudy] = useState(false);
+  const result = useMemo(() => runComparisonWithFleet({ bikes, cloudy }), [bikes, cloudy]);
+  const { solaris, baseline, assumptions: a } = result;
 
   return (
     <section
@@ -75,40 +171,90 @@ export function BaselinePanel({ solaris, baseline, peak }: BaselinePanelProps) {
         backdropFilter: 'blur(12px)',
       }}
     >
-      <div className="mb-4 flex items-center gap-2">
-        <Scale size={18} color="#3ddc84" aria-hidden />
+      <div className="mb-3 flex items-center gap-2">
+        <Scale size={18} color={SOLARIS_COLOR} aria-hidden />
         <h2 className="font-display text-base font-semibold text-[#eef2f6]">Baseline vs Solaris</h2>
         <span className="font-body rounded border border-[rgba(255,255,255,0.12)] px-1.5 py-0.5 text-[10px] tracking-wider text-[#9aa7b4] uppercase">
           sim
         </span>
       </div>
 
-      <div className="overflow-x-auto">
-        <table className="font-body w-full min-w-[420px] text-sm tabular-nums">
+      <div className="mb-4 flex flex-wrap items-center gap-x-5 gap-y-3">
+        <label className="font-body flex min-w-[220px] flex-1 items-center gap-3 text-sm text-[#eef2f6]">
+          <span className="whitespace-nowrap">
+            E-bodas <span className="font-semibold tabular-nums" style={{ color: SOLARIS_COLOR }}>{bikes}</span>
+          </span>
+          <input
+            type="range"
+            min={1}
+            max={FLEET_MAX_BIKES}
+            step={1}
+            value={bikes}
+            onChange={(e) => setBikes(Number(e.target.value))}
+            aria-label="Number of e-bodas at the stage"
+            className="w-full"
+            style={{ accentColor: SOLARIS_COLOR }}
+          />
+          <span className="font-body text-xs whitespace-nowrap text-[#9aa7b4] tabular-nums">1–10</span>
+        </label>
+        <button
+          type="button"
+          onClick={() => setCloudy((v) => !v)}
+          aria-pressed={cloudy}
+          className="font-body rounded-full px-3 py-1 text-xs font-semibold transition-colors"
+          style={{
+            background: cloudy ? 'rgba(53,211,255,0.15)' : 'rgba(255,255,255,0.05)',
+            color: cloudy ? COMMUNITY_COLOR : MUTED,
+            border: `1px solid ${cloudy ? 'rgba(53,211,255,0.4)' : 'rgba(255,255,255,0.12)'}`,
+            cursor: 'pointer',
+          }}
+        >
+          {cloudy ? '☁ Overcast day ×0.25' : '☀ Sunny day'}
+        </button>
+      </div>
+
+      <div className="grid gap-4 md:grid-cols-2">
+        <DayChart title="Unmanaged" accent={UNMANAGED_COLOR} data={result.unmanagedDay} />
+        <DayChart title="Solaris" accent={SOLARIS_COLOR} data={result.managedDay} />
+      </div>
+      <p className="font-body mt-1 text-[11px] text-[#9aa7b4]">
+        Doc Figure 1 come to life (sim): unmanaged bikes charge on evening arrival and deepen the peak;
+        Solaris moves flexible charging into the midday surplus. Lines show requested demand.
+      </p>
+
+      <div className="mt-4 overflow-x-auto">
+        <table className="font-body w-full min-w-[480px] text-sm tabular-nums">
           <thead>
             <tr className="text-left text-xs text-[#9aa7b4]">
-              <th className="pb-2 pr-3 font-normal">Metric</th>
-              <th className="pb-2 pr-3 text-right font-semibold text-[#3ddc84]">Solaris</th>
-              <th className="pb-2 text-right font-normal">Baseline</th>
+              <th className="pb-2 pr-3 font-normal">Metric (sim)</th>
+              <th className="pb-2 pr-3 text-right font-semibold" style={{ color: SOLARIS_COLOR }}>Solaris</th>
+              <th className="pb-2 pr-3 text-right font-normal">Baseline</th>
+              <th className="pb-2 text-right font-normal">Δ vs unmanaged</th>
             </tr>
           </thead>
           <tbody>
             {METRICS.map((m) => {
               const s = solaris[m.key];
               const b = baseline[m.key];
-              const solarisWins =
-                s === b ? null : m.higherBetter ? s > b : s < b;
+              const d = deltaFor(s, b, m.unit, m.higherBetter);
+              const st = VERDICT_STYLE[d.verdict];
               return (
                 <tr key={m.key} className="border-t border-[rgba(255,255,255,0.06)]">
                   <td className="py-2 pr-3 text-[#eef2f6]">{m.label}</td>
-                  <td
-                    className="py-2 pr-3 text-right font-semibold"
-                    style={{ color: solarisWins === false ? '#eef2f6' : '#3ddc84' }}
-                  >
+                  <td className="py-2 pr-3 text-right font-semibold" style={{ color: st.color }}>
                     {s.toFixed(m.decimals)} {m.unit}
                   </td>
-                  <td className="py-2 text-right text-[#9aa7b4]">
+                  <td className="py-2 pr-3 text-right text-[#9aa7b4]">
                     {b.toFixed(m.decimals)} {m.unit}
+                  </td>
+                  <td className="py-2 text-right">
+                    <span
+                      key={`${m.key}-${d.text}-${bikes}-${cloudy}`}
+                      className="delta-pop font-body inline-block rounded-full px-2 py-0.5 text-xs font-semibold"
+                      style={{ color: st.color, border: `1px solid ${st.border}`, background: st.background }}
+                    >
+                      {d.text}
+                    </span>
                   </td>
                 </tr>
               );
@@ -117,60 +263,24 @@ export function BaselinePanel({ solaris, baseline, peak }: BaselinePanelProps) {
         </table>
       </div>
 
-      <div className="mt-4 flex flex-wrap items-center gap-2">
-        <div className="font-body text-xs text-[#9aa7b4]">Evening peak: unmanaged EV deepens it</div>
-        <button
-          type="button"
-          onClick={() => setShowBaseline((v) => !v)}
-          aria-pressed={showBaseline}
-          className="font-body ml-auto rounded-full px-3 py-1 text-xs font-semibold transition-colors"
-          style={{
-            background: showBaseline ? 'rgba(255,93,93,0.15)' : 'rgba(255,255,255,0.05)',
-            color: showBaseline ? '#ff5d5d' : '#9aa7b4',
-            border: `1px solid ${showBaseline ? 'rgba(255,93,93,0.4)' : 'rgba(255,255,255,0.12)'}`,
-            cursor: 'pointer',
-          }}
-        >
-          {showBaseline ? 'Hide unmanaged EV' : 'Show unmanaged EV'}
-        </button>
+      <div
+        className="font-body mt-4 rounded-xl p-3 text-xs leading-relaxed text-[#9aa7b4]"
+        style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)' }}
+      >
+        <div className="mb-1 font-semibold tracking-wider uppercase">Assumptions (sim)</div>
+        <ul className="list-disc space-y-0.5 pl-5">
+          <li>Fleet: {a.bikes} e-bodas × {a.kwhPerBike.toFixed(1)} kWh top-up each, {a.chargerW} W charger</li>
+          <li>Arrivals: 1 bike midday 12:00; evening {a.eveningWindow} staggered</li>
+          <li>Unmanaged: all {a.eveningBikesUnmanaged} evening bikes charge at full power on arrival</li>
+          <li>Solaris: {a.flexShifted} flexible {a.flexShifted === 1 ? 'session moves' : 'sessions move'} to the {a.middayWindow} surplus window; evening charging throttled (§3.5); 20% battery reserve protected</li>
+          <li>Battery {a.batteryKwh.toFixed(1)} kWh from {a.startSocPct}% SoC, 400 W power limit · Solar {a.solarKwp.toFixed(1)} kWp{a.cloudy ? ' · overcast ×0.25 all day' : ''}</li>
+          <li>Community: clinic 100 W + homes + shops profiles, no demand spike · 1-minute step, 24 h</li>
+        </ul>
+        <p className="mt-1.5">
+          Identical solar, community load, hardware and per-bike energy need in both modes — only EV
+          timing and dispatch differ. Metrics that do not improve are shown as-is. All simulation.
+        </p>
       </div>
-
-      <div className="h-48 w-full">
-        <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={peak} margin={{ top: 8, right: 8, bottom: 0, left: -12 }}>
-            <CartesianGrid stroke="rgba(255,255,255,0.08)" vertical={false} />
-            <XAxis
-              dataKey="t"
-              tick={{ fill: '#9aa7b4', fontSize: 11 }}
-              axisLine={{ stroke: 'rgba(255,255,255,0.08)' }}
-              tickLine={false}
-            />
-            <YAxis
-              tick={{ fill: '#9aa7b4', fontSize: 11 }}
-              axisLine={false}
-              tickLine={false}
-              tickFormatter={(v: number) => `${v >= 1000 ? `${v / 1000}k` : v}`}
-            />
-            <Tooltip content={<ChartTip />} />
-            <Line type="monotone" dataKey="solaris" name="Solaris" stroke="#3ddc84" strokeWidth={2} dot={false} isAnimationActive={false} />
-            {showBaseline && (
-              <Line
-                type="monotone"
-                dataKey="baseline"
-                name="Unmanaged EV"
-                stroke="#ff5d5d"
-                strokeWidth={2}
-                strokeDasharray="6 3"
-                dot={false}
-                isAnimationActive={false}
-              />
-            )}
-          </LineChart>
-        </ResponsiveContainer>
-      </div>
-      <p className="font-body mt-2 text-[11px] text-[#9aa7b4]">
-        Both modes run on identical profiles — simulation.
-      </p>
     </section>
   );
 }
