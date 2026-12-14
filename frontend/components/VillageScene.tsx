@@ -71,6 +71,10 @@ declare global {
 
 const NIGHT = new THREE.Color(0x0a1030);
 const DAY = new THREE.Color(0x87ceeb);
+const GOLDEN_SKY = new THREE.Color(0xff9a4a);
+const GOLDEN_SUN = new THREE.Color(0xff8a3d);
+const NOON_SUN = new THREE.Color(0xffeecc);
+const MOONLIGHT = new THREE.Color(0x8fa8ff);
 
 /* ---- Stable module-level constants (never re-created per render). ---- */
 const DEG = Math.PI / 180;
@@ -95,6 +99,88 @@ function servedRatio(served: number, requested: number): number {
   if (requested <= 0) return 1;
   return Math.max(0, Math.min(1, served / requested));
 }
+
+function smoothstep(a: number, b: number, x: number): number {
+  const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+}
+
+/** Deterministic pseudo-noise for terrain sculpting (no dependencies). */
+function groundNoise(x: number, z: number): number {
+  return (
+    Math.sin(x * 0.32) * Math.cos(z * 0.27) * 0.45 +
+    Math.sin(x * 0.11 + 1.7) * Math.cos(z * 0.14 + 0.6) * 0.85 +
+    Math.sin(x * 0.62 + z * 0.44) * 0.12
+  );
+}
+
+/** Terrain surface height. Flat (≈0) under the village, rolling outside, skirt falling past r=32. */
+export function terrainH(x: number, z: number): number {
+  const r = Math.hypot(x, z);
+  const y = groundNoise(x, z) * smoothstep(11, 19, r);
+  return r > 32 ? y - (r - 32) * 1.2 : y;
+}
+
+/* Dirt paths from the hub (painted into vertex colors): hub→charger, hub→homes, hub→clinic, solar→hub, battery→hub. */
+const PATHS: Array<[[number, number], [number, number]]> = [
+  [[0, 0], [0, 8]],
+  [[0, 0], [8.4, 0.5]],
+  [[0, 0], [8, -5]],
+  [[-8, -4], [0, 0]],
+  [[-8, 4], [0, 0]],
+];
+
+function distToSeg(px: number, pz: number, ax: number, az: number, bx: number, bz: number): number {
+  const dx = bx - ax;
+  const dz = bz - az;
+  const len2 = dx * dx + dz * dz;
+  const t = len2 > 0 ? Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / len2)) : 0;
+  return Math.hypot(px - (ax + t * dx), pz - (az + t * dz));
+}
+
+const GRASS_COL = new THREE.Color(0x5f7f3c);
+const DRY_COL = new THREE.Color(0x998844);
+const MURRAM_COL = new THREE.Color(0x8a5636);
+
+/** Sculpted terrain island: red murram village ground, grass patches, dirt paths, fog-melted rim. */
+const Terrain = memo(function Terrain() {
+  const geo = useMemo(() => {
+    const g = new THREE.PlaneGeometry(72, 72, 88, 88);
+    g.rotateX(-Math.PI / 2);
+    const pos = g.attributes.position as THREE.BufferAttribute;
+    const colors = new Float32Array(pos.count * 3);
+    const c = new THREE.Color();
+    for (let i = 0; i < pos.count; i += 1) {
+      const x = pos.getX(i);
+      const z = pos.getZ(i);
+      const r = Math.hypot(x, z);
+      pos.setY(i, terrainH(x, z));
+      const patch = groundNoise(x * 0.45 + 9.1, z * 0.45 + 3.7);
+      c.copy(GRASS_COL).offsetHSL(0, 0, patch * 0.035);
+      let pathK = 0;
+      for (const [[ax, az], [bx, bz]] of PATHS) {
+        const d = distToSeg(x, z, ax, az, bx, bz);
+        if (d < 1.4) pathK = Math.max(pathK, 1 - d / 1.4);
+      }
+      const murramK = Math.max((1 - smoothstep(8, 15, r)) * 0.75, pathK * 0.9);
+      c.lerp(MURRAM_COL, murramK);
+      c.lerp(DRY_COL, smoothstep(0.55, 0.85, patch) * 0.55 * (1 - murramK));
+      const shade = 1 - smoothstep(30, 48, r) * 0.45;
+      colors[i * 3] = c.r * shade;
+      colors[i * 3 + 1] = c.g * shade;
+      colors[i * 3 + 2] = c.b * shade;
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    g.computeVertexNormals();
+    return g;
+  }, []);
+  useEffect(() => () => geo.dispose(), [geo]);
+  return (
+    <mesh geometry={geo} receiveShadow>
+      <meshStandardMaterial vertexColors roughness={1} metalness={0} />
+    </mesh>
+  );
+});
 
 /* Click-to-focus helpers: stop the event reaching onPointerMissed, show a pointer cursor. */
 type FocusHandler = {
@@ -137,6 +223,9 @@ const smoothScene = {
   shops: 0,
   ev: 0,
 };
+
+/** Night-sky fade 0..1, written by Dynamics, read by Starfield. Plain mutable, zero React state. */
+const smoothSky = { starK: 0 };
 
 type SmoothState = {
   timeHrs: number;
@@ -212,18 +301,15 @@ const StaticWorld = memo(function StaticWorld({ onFocus }: { onFocus: (key: Focu
   const evH = useMemo(() => focusHandlers(onFocus, 'ev'), [onFocus]);
   return (
     <group>
-      {/* Ground */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-        <circleGeometry args={[32, 48]} />
-        <meshStandardMaterial color={0x5a7d3a} roughness={1} />
-      </mesh>
+      {/* Sculpted terrain island (flat under the village, fog-melted rim). */}
+      <Terrain />
       {/* Static capture: nothing on the ground moves, so render once. */}
       <ContactShadows position={[0, 0.02, 0]} opacity={0.45} scale={60} blur={2} far={8} frames={1} />
 
       {/* Solar array: 6 tilted panels near (-8, 1.2, -4), instanced. */}
       <Instances limit={PANEL_SPOTS.length} castShadow receiveShadow frustumCulled={false}>
         <boxGeometry args={[2, 0.1, 1.4]} />
-        <meshStandardMaterial color={0x0d2a6b} metalness={0.6} roughness={0.3} />
+        <meshStandardMaterial color={0x16307c} metalness={0.2} roughness={0.35} />
         {PANEL_SPOTS.map(([x, z]) => (
           <Instance key={`${x},${z}`} position={[x, 1.2, z]} rotation={[-0.5, 0, 0]} />
         ))}
@@ -311,33 +397,33 @@ const StaticWorld = memo(function StaticWorld({ onFocus }: { onFocus: (key: Focu
         <meshBasicMaterial />
       </mesh>
 
-      {/* Acacia trees, instanced: trunks + flattened canopies. */}
+      {/* Acacia trees, instanced: trunks + flattened canopies, planted on the terrain. */}
       <Instances limit={TREE_SPOTS.length} castShadow frustumCulled={false}>
         <cylinderGeometry args={[0.12, 0.2, 1.2, 6]} />
         <meshStandardMaterial color={0x6d4c2f} roughness={0.9} />
         {TREE_SPOTS.map(([x, z, s]) => (
-          <Instance key={`${x},${z}`} position={[x, 0.6 * s, z]} scale={s} />
+          <Instance key={`${x},${z}`} position={[x, 0.6 * s + terrainH(x, z) - 0.05, z]} scale={s} />
         ))}
       </Instances>
       <Instances limit={TREE_SPOTS.length} castShadow frustumCulled={false}>
         <sphereGeometry args={[1.6, 10, 8]} />
         <meshStandardMaterial color={0x4d7c3a} roughness={0.9} />
         {TREE_SPOTS.map(([x, z, s]) => (
-          <Instance key={`${x},${z}`} position={[x, 1.5 * s, z]} scale={[s, 0.35 * s, s]} />
+          <Instance key={`${x},${z}`} position={[x, 1.5 * s + terrainH(x, z) - 0.05, z]} scale={[s, 0.35 * s, s]} />
         ))}
       </Instances>
 
       {/* Power poles, instanced: poles + crossbars. */}
       <Instances limit={POLE_SPOTS.length} castShadow frustumCulled={false}>
         <cylinderGeometry args={[0.09, 0.12, 4, 6]} />
-        <meshStandardMaterial color={0x4e342e} roughness={0.9} />
+        <meshStandardMaterial color={0x6b4a38} roughness={0.9} />
         {POLE_SPOTS.map(([x, z]) => (
           <Instance key={`${x},${z}`} position={[x, 2, z]} />
         ))}
       </Instances>
       <Instances limit={POLE_SPOTS.length} castShadow frustumCulled={false}>
         <boxGeometry args={[1.2, 0.12, 0.12]} />
-        <meshStandardMaterial color={0x4e342e} roughness={0.9} />
+        <meshStandardMaterial color={0x6b4a38} roughness={0.9} />
         {POLE_SPOTS.map(([x, z]) => (
           <Instance key={`${x},${z}`} position={[x, 3.5, z]} />
         ))}
@@ -435,18 +521,26 @@ const BODA_WHEEL_XS = [-0.65, 0.65];
  */
 const Dynamics = memo(function Dynamics() {
   const scene = useThree((s) => s.scene);
+  const gl = useThree((s) => s.gl);
   const bg = useMemo(() => new THREE.Color(0x87ceeb), []);
+  const fog = useMemo(() => new THREE.Fog(0x87ceeb, 45, 110), []);
   useEffect(() => {
     scene.background = bg;
+    scene.fog = fog;
     return () => {
       scene.background = null;
+      scene.fog = null;
     };
-  }, [scene, bg]);
+  }, [scene, bg, fog]);
 
   const sunLight = useRef<THREE.DirectionalLight | null>(null);
+  const moonLight = useRef<THREE.DirectionalLight | null>(null);
   const hemi = useRef<THREE.HemisphereLight | null>(null);
   const spike = useRef<THREE.PointLight | null>(null);
   const sunBall = useRef<THREE.Mesh | null>(null);
+  const sunMat = useRef<THREE.MeshBasicMaterial | null>(null);
+  const moonBall = useRef<THREE.Mesh | null>(null);
+  const moonMat = useRef<THREE.MeshBasicMaterial | null>(null);
   const cliMat = useRef<THREE.MeshStandardMaterial | null>(null);
   const homeMats = useRef<Array<THREE.MeshStandardMaterial | null>>([]);
   const shopMat = useRef<THREE.MeshStandardMaterial | null>(null);
@@ -458,8 +552,10 @@ const Dynamics = memo(function Dynamics() {
   const sm = useRef<SmoothState | null>(null);
   if (sm.current === null) sm.current = freshSmooth();
   const tmpColor = useMemo(() => new THREE.Color(), []);
+  const tmpColor2 = useMemo(() => new THREE.Color(), []);
   const battTarget = useMemo(() => new THREE.Color(0x66bb6a), []);
   const sunVec = useMemo(() => new THREE.Vector3(28, 8, -8), []);
+  const moonVec = useMemo(() => new THREE.Vector3(-30, 20, -14), []);
 
   useFrame(({ clock }, rawDt) => {
     const dt = Math.min(rawDt, 0.1);
@@ -484,17 +580,43 @@ const Dynamics = memo(function Dynamics() {
     smoothScene.ev = s.ev;
 
     const day = dayFactor(s.timeHrs);
+    const dayK = Math.min(1, day * 1.5);
+    const nightK = 1 - dayK;
+    const golden =
+      day > 0.02 && day < 0.42
+        ? Math.sin(((day - 0.02) / 0.4) * Math.PI) * (1 - 0.7 * s.cloudMix)
+        : 0;
     const ang = ((s.timeHrs - 6) / 12) * Math.PI;
     sunVec.set(28 * Math.cos(ang), 22 * Math.sin(ang), -8);
     const cloudDim = 1 - 0.65 * s.cloudMix;
-    if (sunBall.current !== null) sunBall.current.position.copy(sunVec);
+    if (sunBall.current !== null) {
+      sunBall.current.position.copy(sunVec);
+      sunBall.current.visible = day > 0.005;
+    }
+    if (sunMat.current !== null) sunMat.current.color.copy(tmpColor2.copy(NOON_SUN).lerp(GOLDEN_SUN, golden));
     if (sunLight.current !== null) {
       sunLight.current.position.copy(sunVec);
       sunLight.current.intensity = 1.6 * day * cloudDim;
+      sunLight.current.color.copy(tmpColor2.copy(NOON_SUN).lerp(GOLDEN_SUN, golden * 0.85));
     }
+    if (moonLight.current !== null) moonLight.current.intensity = 0.14 * nightK * (1 - 0.8 * s.cloudMix);
     if (hemi.current !== null) hemi.current.intensity = 0.15 + 0.45 * day * (1 - 0.3 * s.cloudMix);
-    tmpColor.copy(NIGHT).lerp(DAY, Math.min(1, day * 1.5) * (1 - 0.4 * s.cloudMix));
+    tmpColor.copy(NIGHT).lerp(DAY, dayK * (1 - 0.4 * s.cloudMix));
+    tmpColor.lerp(GOLDEN_SKY, golden * 0.5);
     bg.copy(tmpColor);
+    fog.color.copy(tmpColor);
+    gl.toneMappingExposure = 0.85 + 0.3 * dayK;
+    // Moon rises at 18:00, sets at 06:00; stars fade with night.
+    const mang = ((s.timeHrs - 18) / 12) * Math.PI;
+    moonVec.set(30 * Math.cos(mang), 24 * Math.sin(mang), -14);
+    if (moonBall.current !== null) {
+      moonBall.current.position.copy(moonVec);
+      moonBall.current.visible = moonVec.y > 1 && nightK > 0.2;
+    }
+    if (moonMat.current !== null) {
+      moonMat.current.opacity = Math.max(0, Math.min(1, (nightK - 0.2) * 2.2)) * (1 - 0.85 * s.cloudMix);
+    }
+    smoothSky.starK = Math.max(0, Math.min(1, (nightK - 0.3) * 2.5)) * (1 - 0.9 * s.cloudMix);
 
     s.glow = THREE.MathUtils.damp(s.glow, day < 0.3 ? 2 : 0.4, 3, dt);
     if (cliMat.current !== null) cliMat.current.emissiveIntensity = s.glow * servedRatio(s.clinic, L.reqClinic);
@@ -548,7 +670,13 @@ const Dynamics = memo(function Dynamics() {
       />
       <mesh ref={sunBall}>
         <sphereGeometry args={SUN_SPHERE_ARGS} />
-        <meshBasicMaterial color={0xffcc33} toneMapped={false} />
+        <meshBasicMaterial ref={sunMat} color={0xffcc33} toneMapped={false} fog={false} />
+      </mesh>
+      {/* Moonlight: faint cool fill, no shadows (the sun light stays the single shadow caster). */}
+      <directionalLight ref={moonLight} position={[-30, 24, -14]} color={MOONLIGHT} intensity={0} />
+      <mesh ref={moonBall} visible={false}>
+        <sphereGeometry args={[1.8, 24, 16]} />
+        <meshBasicMaterial ref={moonMat} color={0xe8ecf5} transparent opacity={0} toneMapped={false} fog={false} />
       </mesh>
       <pointLight ref={spike} position={SPIKE_POS} color={0xff7043} intensity={0} distance={12} visible={false} />
 
@@ -730,6 +858,56 @@ const Flows = memo(function Flows() {
       <primitive object={lines} />
       <primitive object={mesh} />
     </group>
+  );
+});
+
+/**
+ * Custom starfield: 900 seeded points on the upper dome, 2 px, faded by
+ * `smoothSky.starK` in useFrame. Own geometry (no runtime asset, no CDN).
+ */
+const STAR_COUNT = 900;
+
+const Starfield = memo(function Starfield() {
+  const mat = useRef<THREE.PointsMaterial | null>(null);
+  const pts = useRef<THREE.Points | null>(null);
+  const geo = useMemo(() => {
+    let seed = 1337;
+    const rnd = (): number => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 0xffffffff;
+    };
+    const g = new THREE.BufferGeometry();
+    const arr = new Float32Array(STAR_COUNT * 3);
+    for (let i = 0; i < STAR_COUNT; i += 1) {
+      const az = rnd() * Math.PI * 2;
+      const el = Math.asin(rnd() * 0.98 + 0.02);
+      const r = 130 + rnd() * 30;
+      arr[i * 3] = r * Math.cos(el) * Math.cos(az);
+      arr[i * 3 + 1] = r * Math.sin(el);
+      arr[i * 3 + 2] = r * Math.cos(el) * Math.sin(az);
+    }
+    g.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+    return g;
+  }, []);
+  useEffect(() => () => geo.dispose(), [geo]);
+  useFrame(() => {
+    const k = smoothSky.starK;
+    if (pts.current !== null) pts.current.visible = k > 0.02;
+    if (mat.current !== null) mat.current.opacity = k;
+  });
+  return (
+    <points ref={pts} geometry={geo} frustumCulled={false} visible={false}>
+      <pointsMaterial
+        ref={mat}
+        size={2.2}
+        sizeAttenuation={false}
+        color={0xcfe0ff}
+        transparent
+        opacity={0}
+        fog={false}
+        depthWrite={false}
+      />
+    </points>
   );
 });
 
@@ -955,6 +1133,7 @@ function VillageSceneInner({ autoRotate, camGoal, onFocus }: VillageSceneProps) 
           <Tags />
           <Dynamics />
           <Flows />
+          <Starfield />
           <CameraRig camGoal={camGoal} autoRotate={autoRotate} />
           <FpsProbe />
           <Effects degraded={degraded} />

@@ -32,6 +32,8 @@ export interface SceneLiveState {
   homes: number;
   shops: number;
   ev: number;
+  /** Requested EV power (for charger screen states: charging/throttled/waiting). */
+  evReq: number;
   /** Signed battery power: dischargeW - batteryCharge. */
   battNet: number;
   cloud: boolean;
@@ -52,6 +54,7 @@ export const sceneLive: SceneLiveState = {
   homes: 0,
   shops: 0,
   ev: 0,
+  evReq: 0,
   battNet: 0,
   cloud: false,
   spike: false,
@@ -71,6 +74,7 @@ function writeSceneLive(s: SimSnapshot): void {
   sceneLive.homes = s.alloc.homes;
   sceneLive.shops = s.alloc.shops;
   sceneLive.ev = s.alloc.ev;
+  sceneLive.evReq = s.req.ev;
   sceneLive.battNet = s.alloc.dischargeW - s.alloc.batteryCharge;
   sceneLive.cloud = s.cloudActive;
   sceneLive.spike = s.spikeActive;
@@ -452,8 +456,11 @@ export function useSolaris(): UseSolaris {
   const forecastMape = liveForecast?.mape ?? null;
   const forecastModel = liveForecast?.model ?? "schedule · offline sim";
 
-  /* ---- AI explainer on decision change (debounced + cached) ---- */
+  /* ---- AI explainer on decision change (debounced + cached + retried) ---- */
   const latestHeadline = snap.decisions[0]?.headline ?? "";
+  const [aiRetry, setAiRetry] = useState(0);
+  const aiRetryCount = useRef(0);
+  const aiRetryKey = useRef("");
   useEffect(() => {
     const d = liveDecisions.current[0] ?? null;
     const latest = snap.backendMode === "live" ? d : (snap.decisions[0] ?? null);
@@ -464,8 +471,24 @@ export function useSolaris(): UseSolaris {
       setAi(hit);
       return;
     }
+    if (aiRetryKey.current !== key) {
+      aiRetryKey.current = key;
+      aiRetryCount.current = 0;
+    }
+    // A debounced or failed fetch must NOT leave stale text: retry a few times, then wait for the next headline.
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
+    const scheduleRetry = (): void => {
+      if (aiRetryCount.current >= 4) return;
+      aiRetryCount.current += 1;
+      retryTimer = setTimeout(() => setAiRetry((c) => c + 1), 5500);
+    };
     const now = Date.now();
-    if (now - lastAiRef.current < 5000) return;
+    if (now - lastAiRef.current < 5000) {
+      scheduleRetry();
+      return () => {
+        if (retryTimer !== null) clearTimeout(retryTimer);
+      };
+    }
     lastAiRef.current = now;
     let cancelled = false;
     void fetchExplanation({
@@ -479,16 +502,20 @@ export function useSolaris(): UseSolaris {
       action: latest.action,
       language: langRef.current,
     }).then((r) => {
-      if (!cancelled && r) {
+      if (cancelled) return;
+      if (r) {
         aiCache.current.set(key, r);
         setAi(r);
+      } else {
+        scheduleRetry();
       }
     });
     return () => {
       cancelled = true;
+      if (retryTimer !== null) clearTimeout(retryTimer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [latestHeadline]);
+  }, [latestHeadline, aiRetry]);
 
   const togglePause = useCallback(() => {
     setPaused((p) => {
