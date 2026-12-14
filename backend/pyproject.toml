@@ -10,6 +10,7 @@ dependencies = [
     "python-dotenv>=1.0",
     "openai>=1.60",
     "httpx>=0.28",
+    "scikit-learn>=1.10.0",
 ]
 # NOTE: scikit-learn/numpy are optional. The sandbox proxy currently refuses
 # files.pythonhosted.org for these wheels, so forecast.py implements
