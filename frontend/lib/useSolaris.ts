@@ -306,7 +306,7 @@ export function useSolaris(): UseSolaris {
         const data: unknown = await res.json();
         if (!isForecastPayload(data) || stop) return;
         setLiveForecast({
-          points: data.points.map((p) => ({ t: p.hour, demand: p.demand_w, solar: p.solar_w, persistDemand: p.persist_w })),
+          points: data.points.map((p) => ({ t: p.in_min, demand: p.demand_w, solar: p.solar_w, persistDemand: p.persist_w })),
           mae: data.metrics.mae_w,
           mape: data.metrics.mape_pct,
           model: `${data.model} · MAE ${data.metrics.mae_w.toFixed(1)} W (baseline ${data.metrics.baseline_mae_w.toFixed(1)})`,
@@ -332,7 +332,7 @@ export function useSolaris(): UseSolaris {
     for (let m = 5; m <= 60; m += 5) {
       const h = (base + m / 60) % 24;
       pts.push({
-        t: h,
+        t: m,
         demand: CLINIC_W + homesProfile(h) + shopsProfile(h, false) + evAhead,
         solar: solarProfile(h, false),
         persistDemand: persist,

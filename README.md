@@ -1,0 +1,134 @@
+# Solaris Grid AI — IEEE KSYP 2026 demo
+
+Forecast-driven energy management for solar mini-grids: a priority-weighted
+optimizer shifts flexible e-boda charging into midday solar surplus and out of
+the evening peak, while the clinic stays protected. Every decision is explained
+on the dashboard, in English, Kiswahili or Dholuo.
+
+> **All figures are simulation outputs** — illustrative, not field measurements.
+
+## Run the demo
+
+Prereqs: Node.js 20+, `uv`, Windows PowerShell. One command:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\start.ps1
+```
+
+It installs only what is missing, starts the backend (`:8000`) and frontend
+(`:3000`) in their own windows, and opens the browser. Close the two server
+windows to stop. The frontend also runs fully on its own: with no backend it
+silently uses the in-browser simulation (`Offline simulation` badge).
+
+Manual equivalent:
+
+```powershell
+uv sync --project backend
+npm install --prefix frontend
+npm run build --prefix frontend
+# window 1:
+cd backend; .\.venv\Scripts\python.exe -m uvicorn app.main:app --port 8000
+# window 2:
+npm start --prefix frontend   # http://localhost:3000
+```
+
+Backend API docs (Swagger): http://localhost:8000/docs
+
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph Edge["Edge (simulated)"]
+        ESP32["ESP32 + INA219\n(simulated readings)"]
+    end
+    subgraph Backend["Python FastAPI :8000"]
+        SIM["Sim engine\n2 s tick"]
+        OPT["Optimizer §3.5\nclinic 100 > homes 80 > shops 60 > EV 50"]
+        FC["Forecast\nridge regression vs persistence"]
+        AI["NVIDIA AI\nexplain + chat"]
+        DB[(SQLite)]
+    end
+    subgraph Frontend["Next.js :3000"]
+        TS["TS sim + optimizer\n(offline fallback)"]
+        UI["3D village (R3F)\n+ dashboard + decision panel"]
+        MIRROR["/api/ai/* mirror\n(server-side key)"]
+    end
+    ESP32 -->|POST /energy| SIM
+    SIM --> OPT --> DB
+    SIM --> FC
+    UI <-->|health + /energy/current\n+ /forecast| SIM
+    UI --> AI
+    UI --> MIRROR -->|fallback| AI
+```
+
+Offline rule: the frontend polls `/health`. When the backend answers, live
+numbers drive the UI; otherwise the local TypeScript engine (same rules, same
+profiles) drives it. The badge always shows the current mode.
+
+## Layout
+
+```text
+KSYP/
+  frontend/        Next.js App Router + TS strict + Tailwind + R3F + Recharts
+    app/           page, layout, /api/ai/* mirror routes
+    components/    VillageScene, panels/*, AskSolaris
+    lib/sim/       types, profiles, optimizer, engine, narration (+ Vitest)
+    scripts/       verify.mjs (Playwright acceptance + screenshots)
+  backend/         FastAPI (uv, Python 3.12): sim, optimizer, forecast,
+                   store (SQLite), ai (NVIDIA), SSE stream (+ pytest)
+  assets/          Blender sources (cut: procedural scene shipped, see note)
+  docs/screenshots morning verification captures (created by verify.mjs)
+  start.ps1        one-command demo start
+  solaris3d.html   original prototype, kept as emergency backup (do not edit)
+```
+
+## Demo walkthrough (3 minutes)
+
+1. **Live village (30 s).** The 3D mini-grid runs itself: sun arc, glowing
+   windows at night, energy dots flowing to each zone. Point at the decision
+   panel: every cycle states *what* was decided and *why*.
+2. **Cloud (30 s).** Press **Cloud**: solar collapses, the EV throttles, the
+   clinic stays fully served. The alert and decision update immediately.
+3. **E-boda (30 s).** Press **E-boda**: a bike arrives and charges from
+   surplus; drag the clock to the evening (or wait) and watch charging pause
+   for the peak.
+4. **Baseline vs Solaris (45 s).** Open the comparison: identical profiles,
+   six metrics, and the chart showing the unmanaged EV deepening the evening
+   peak.
+5. **Ask Solaris (30 s).** Open the chat, ask *"Why did the EV stop
+   charging?"* — the answer is grounded in the live state. Switch narration
+   to Kiswahili or Dholuo and press **Play demo** for the 90 s narrated tour.
+
+Full presenter script with exact lines: `MORNING_REPORT.md`.
+
+## Testing
+
+```powershell
+npm test --prefix frontend            # Vitest: §3.7 table, §4.5 scenarios, §4.2 metrics
+npm run typecheck --prefix frontend; npm run build --prefix frontend
+backend\.venv\Scripts\python.exe -m pytest backend\tests -q
+cd frontend; npm run verify           # needs the app running; screenshots to docs/
+```
+
+## Configuration
+
+Root `.env` (never committed, never sent to the browser):
+
+```text
+NVIDIA_API_KEY=...        # server-side only (FastAPI + /api/ai/* routes)
+NVIDIA_BASE_URL=https://integrate.api.nvidia.com/v1
+NVIDIA_MODEL_ID=nvidia/nemotron-3.5-bolt-e4b   # use exactly; no reasoning models
+ELEVENLABS_API_KEY=...    # reserved; narration uses speechSynthesis
+```
+
+## Troubleshooting
+
+- `start.ps1 cannot be loaded` → run via
+  `powershell -ExecutionPolicy Bypass -File .\start.ps1` (one line above).
+- Port busy → a previous run is still up; `start.ps1` reuses it automatically.
+- `Live backend` never appears → check the backend window; the demo works
+  fully in `Offline simulation` regardless.
+- No AI explanation block → the NVIDIA model was degraded; the rule-based
+  reason underneath is the same decision. The chat falls back likewise.
+- No voice → click anywhere once (browsers need a gesture), check the volume
+  toggle; Dholuo is read by the Swahili voice (no Luo TTS exists).

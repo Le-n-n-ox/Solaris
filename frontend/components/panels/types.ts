@@ -14,6 +14,7 @@ export type Allocation = {
   shops: number;
   ev: number;
   batteryCharge: number;
+  dischargeW: number;
 };
 
 export type DecisionEntry = {

@@ -11,11 +11,10 @@ type DecisionPanelProps = {
   ai: AiSummary | null;
 };
 
-function fmtClock(t: number): string {
-  const mins = Math.max(0, Math.round(t));
-  const h = Math.floor(mins / 60) % 24;
-  const m = mins % 60;
-  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+function fmtClock(tHrs: number): string {
+  const h = Math.floor(tHrs) % 24;
+  const m = Math.floor((tHrs % 1) * 60);
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
 }
 
 export function DecisionPanel({ latest, history, ai }: DecisionPanelProps) {
@@ -52,7 +51,7 @@ export function DecisionPanel({ latest, history, ai }: DecisionPanelProps) {
             What the system decided
           </div>
           <div className="font-display mt-1 text-xl font-semibold text-[#eef2f6]">{latest.headline}</div>
-          <div className="font-body mt-1 text-sm text-[#35d3ff]">{latest.action}</div>
+          <div className="font-body mt-1 text-sm text-[#35d3ff]">{latest.action.replace(/-/g, " ")}</div>
           <div className="font-body mt-2 text-[11px] font-semibold tracking-widest text-[#9aa7b4] uppercase">
             Why
           </div>

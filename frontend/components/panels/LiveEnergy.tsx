@@ -25,6 +25,12 @@ type LiveEnergyProps = {
 type TipEntry = { name?: string; value?: number | string; color?: string };
 type TipProps = { active?: boolean; payload?: TipEntry[]; label?: number | string };
 
+function fmtClock(tHrs: number): string {
+  const h = Math.floor(tHrs) % 24;
+  const m = Math.floor((tHrs % 1) * 60);
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+}
+
 function ChartTip({ active, payload, label }: TipProps) {
   if (active !== true || payload === undefined || payload.length === 0) return null;
   return (
@@ -32,7 +38,7 @@ function ChartTip({ active, payload, label }: TipProps) {
       className="font-body rounded-lg px-3 py-2 text-xs tabular-nums"
       style={{ background: '#0d1219', border: '1px solid rgba(255,255,255,0.12)', color: '#eef2f6' }}
     >
-      <div className="mb-1 text-[#9aa7b4]">{label}:00 sim</div>
+      <div className="mb-1 text-[#9aa7b4]">{typeof label === "number" ? fmtClock(label) : label} sim</div>
       {payload.map((p) => (
         <div key={p.name ?? 'v'} className="flex items-center gap-2">
           <span
@@ -79,8 +85,7 @@ export function LiveEnergy({ solarW, soc, alloc, req, history }: LiveEnergyProps
     { key: 'shops', label: 'Shops', served: alloc.shops, requested: req.shops, color: '#35d3ff' },
     { key: 'ev', label: 'EV e-boda', served: alloc.ev, requested: req.ev, color: '#f5b301' },
   ];
-  const maxZone = Math.max(1, ...zones.map((z) => z.requested));
-  const batt = alloc.batteryCharge;
+  const batt = alloc.dischargeW > 1 ? -alloc.dischargeW : alloc.batteryCharge;
   const battLabel = batt >= 0 ? `charging ${Math.round(batt)} W` : `discharging ${Math.round(-batt)} W`;
 
   return (
@@ -127,14 +132,14 @@ export function LiveEnergy({ solarW, soc, alloc, req, history }: LiveEnergyProps
       </div>
 
       <div className="mt-4 space-y-3">
-        <Bar label="Solar output" display={`${Math.round(solarW).toLocaleString()} W`} pct={share(solarW, 5000)} color="#f5b301" />
+        <Bar label="Solar output" display={`${Math.round(solarW).toLocaleString()} W`} pct={share(solarW, 800)} color="#f5b301" />
         <Bar label="Battery state of charge" display={`${Math.round(soc)} %`} pct={soc} color="#3ddc84" />
         {zones.map((z) => (
           <Bar
             key={z.key}
             label={z.label}
             display={`${Math.round(z.served).toLocaleString()} / ${Math.round(z.requested).toLocaleString()} W`}
-            pct={(z.served / maxZone) * 100}
+            pct={share(z.served, z.requested)}
             color={z.color}
           />
         ))}
@@ -151,7 +156,11 @@ export function LiveEnergy({ solarW, soc, alloc, req, history }: LiveEnergyProps
                 tick={{ fill: '#9aa7b4', fontSize: 11 }}
                 axisLine={{ stroke: 'rgba(255,255,255,0.08)' }}
                 tickLine={false}
-                tickFormatter={(v: number) => `${v}h`}
+                tickFormatter={(v: number) => {
+                  const h = Math.floor(v) % 24;
+                  const m = Math.floor((v % 1) * 60);
+                  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+                }}
               />
               <YAxis
                 tick={{ fill: '#9aa7b4', fontSize: 11 }}

@@ -19,11 +19,10 @@ function LevelIcon({ level }: { level: AlertItem['level'] }) {
   return <Info size={16} color={LEVEL_COLOR.info} aria-hidden />;
 }
 
-function fmtClock(t: number): string {
-  const mins = Math.max(0, Math.round(t));
-  const h = Math.floor(mins / 60) % 24;
-  const m = mins % 60;
-  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+function fmtClock(tHrs: number): string {
+  const h = Math.floor(tHrs) % 24;
+  const m = Math.floor((tHrs % 1) * 60);
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
 }
 
 export function AlertsPanel({ alerts }: AlertsPanelProps) {

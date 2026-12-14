@@ -398,8 +398,8 @@ function SceneContent({ snap, autoRotate, camGoal }: VillageSceneProps) {
 
       {/* Energy flows (speed scales with watts from snap) */}
       <Flow a={[-8, 1.3, -4]} b={[0, 0.6, 0]} color={0xffd54f} watts={snap.solarW} />
-      {/* batteryCharge > 0 means charging, so negate: dots then run hub -> battery */}
-      <Flow a={[-8, 1.2, 4]} b={[0, 0.6, 0]} color={0x66bb6a} watts={-snap.alloc.batteryCharge} />
+      {/* Signed battery power: discharge runs battery -> hub, charge runs hub -> battery. */}
+      <Flow a={[-8, 1.2, 4]} b={[0, 0.6, 0]} color={0x66bb6a} watts={snap.alloc.dischargeW - snap.alloc.batteryCharge} />
       <Flow a={[0, 0.6, 0]} b={[8, 1, -4.4]} color={0xff5252} watts={snap.alloc.clinic} />
       <Flow a={[0, 0.6, 0]} b={[8.4, 0.8, 0.9]} color={0xffffff} watts={snap.alloc.homes} />
       <Flow a={[0, 0.6, 0]} b={[8, 1, 7.2]} color={0x42a5f5} watts={snap.alloc.shops} />

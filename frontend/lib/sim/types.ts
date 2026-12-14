@@ -90,6 +90,7 @@ export interface HistoryPoint {
 }
 
 export interface ForecastPoint {
+  /** Minutes ahead of now (forecast horizon). */
   t: number;
   demand: number;
   solar: number;
