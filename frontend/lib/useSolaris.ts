@@ -16,6 +16,69 @@ import { recordTour } from "./recorder";
 
 const FASTAPI = "http://localhost:8000";
 
+/* ---- Mutable 3D live store (Night-2 §2.0 items 2+3) ----
+ * Written every animation frame by the sim loop below; read inside r3f
+ * `useFrame` callbacks (VillageScene) without triggering React re-renders.
+ * Single source of truth for the 3D view in both live and offline modes:
+ * the scene damps toward these targets every frame and never snaps. */
+export interface SceneLiveState {
+  timeHrs: number;
+  solarW: number;
+  soc: number;
+  reqClinic: number;
+  reqHomes: number;
+  reqShops: number;
+  clinic: number;
+  homes: number;
+  shops: number;
+  ev: number;
+  /** Signed battery power: dischargeW - batteryCharge. */
+  battNet: number;
+  cloud: boolean;
+  spike: boolean;
+  bodaVisible: boolean;
+  charging: boolean;
+  backendLive: boolean;
+}
+
+export const sceneLive: SceneLiveState = {
+  timeHrs: 6,
+  solarW: 0,
+  soc: 60,
+  reqClinic: 0,
+  reqHomes: 0,
+  reqShops: 0,
+  clinic: 0,
+  homes: 0,
+  shops: 0,
+  ev: 0,
+  battNet: 0,
+  cloud: false,
+  spike: false,
+  bodaVisible: false,
+  charging: false,
+  backendLive: false,
+};
+
+function writeSceneLive(s: SimSnapshot): void {
+  sceneLive.timeHrs = s.timeHrs;
+  sceneLive.solarW = s.solarW;
+  sceneLive.soc = s.soc;
+  sceneLive.reqClinic = s.req.clinic;
+  sceneLive.reqHomes = s.req.homes;
+  sceneLive.reqShops = s.req.shops;
+  sceneLive.clinic = s.alloc.clinic;
+  sceneLive.homes = s.alloc.homes;
+  sceneLive.shops = s.alloc.shops;
+  sceneLive.ev = s.alloc.ev;
+  sceneLive.battNet = s.alloc.dischargeW - s.alloc.batteryCharge;
+  sceneLive.cloud = s.cloudActive;
+  sceneLive.spike = s.spikeActive;
+  sceneLive.bodaVisible = s.evStatus !== "idle" && s.evStatus !== "done";
+  sceneLive.charging = s.alloc.ev > 1;
+  sceneLive.backendLive = s.backendMode === "live";
+}
+
 /* Backend payload shapes (backend/app/main.py + sim.py + forecast.py). */
 interface BackendSnapshot {
   sim_hour: number;
@@ -196,12 +259,59 @@ export function useSolaris(): UseSolaris {
     });
   }, []);
 
-  /* ---- main simulation loop ---- */
+  /* ---- main simulation loop ----
+   * §2.0: sceneLive updates every frame (the 3D view reads it in useFrame
+   * with damping, no re-render); React state — the dashboard panels —
+   * updates at ~4 Hz. */
   useEffect(() => {
     const engine = engineRef.current!;
     let raf = 0;
     let prev = performance.now();
     let lastPush = 0;
+
+    const toDisplay = (s: SimSnapshot): SimSnapshot => {
+      const b = backendRef.current;
+      if (b && Date.now() - b.at < 4000) {
+        const d = b.data;
+        const served = d.allocation.clinic + d.allocation.homes + d.allocation.shops + d.allocation.ev;
+        if (liveDecisions.current[0]?.headline !== d.allocation.headline) {
+          liveDecisions.current.unshift({
+            t: d.sim_hour,
+            headline: d.allocation.headline,
+            reason: d.allocation.reason,
+            action: d.allocation.action,
+          });
+          if (liveDecisions.current.length > 60) liveDecisions.current.length = 60;
+        }
+        const evStatus = mapEvStatus(d.ev.active, d.ev.state);
+        const remaining = Math.max(0, d.ev.session_wh - d.ev.delivered_wh);
+        return {
+          ...s,
+          timeHrs: d.sim_hour,
+          solarW: d.solar_w,
+          soc: d.soc,
+          req: { ...d.requested },
+          alloc: {
+            clinic: d.allocation.clinic,
+            homes: d.allocation.homes,
+            shops: d.allocation.shops,
+            ev: d.allocation.ev,
+            batteryCharge: d.allocation.battery_charge,
+            dischargeW: d.allocation.discharge_w,
+          },
+          evStatus,
+          evSolarShare: d.ev.solar_share_pct,
+          evEtaMin: d.ev.active ? (d.allocation.ev > 1 ? (remaining / d.allocation.ev) * 60 : Number.POSITIVE_INFINITY) : 0,
+          sessionKwh: d.ev.delivered_wh / 1000,
+          decisions: liveDecisions.current,
+          stateKey: deriveStateKey(d.soc, d.solar_w, d.requested.ev, d.allocation.ev, served),
+          cloudActive: d.cloud,
+          spikeActive: d.spike,
+          backendMode: "live",
+        };
+      }
+      return { ...s, backendMode: "offline" };
+    };
 
     const frame = (now: number): void => {
       const dt = Math.min(0.1, (now - prev) / 1000);
@@ -214,50 +324,11 @@ export function useSolaris(): UseSolaris {
         void say(s.stateKey, langRef.current);
       }
 
-      if (now - lastPush > 100) {
+      const merged = toDisplay(s);
+      writeSceneLive(merged);
+      if (now - lastPush > 250) {
         lastPush = now;
-        const b = backendRef.current;
-        if (b && Date.now() - b.at < 4000) {
-          const d = b.data;
-          const served = d.allocation.clinic + d.allocation.homes + d.allocation.shops + d.allocation.ev;
-          if (liveDecisions.current[0]?.headline !== d.allocation.headline) {
-            liveDecisions.current.unshift({
-              t: d.sim_hour,
-              headline: d.allocation.headline,
-              reason: d.allocation.reason,
-              action: d.allocation.action,
-            });
-            if (liveDecisions.current.length > 60) liveDecisions.current.length = 60;
-          }
-          const evStatus = mapEvStatus(d.ev.active, d.ev.state);
-          const remaining = Math.max(0, d.ev.session_wh - d.ev.delivered_wh);
-          setSnap({
-            ...s,
-            timeHrs: d.sim_hour,
-            solarW: d.solar_w,
-            soc: d.soc,
-            req: { ...d.requested },
-            alloc: {
-              clinic: d.allocation.clinic,
-              homes: d.allocation.homes,
-              shops: d.allocation.shops,
-              ev: d.allocation.ev,
-              batteryCharge: d.allocation.battery_charge,
-              dischargeW: d.allocation.discharge_w,
-            },
-            evStatus,
-            evSolarShare: d.ev.solar_share_pct,
-            evEtaMin: d.ev.active ? (d.allocation.ev > 1 ? (remaining / d.allocation.ev) * 60 : Number.POSITIVE_INFINITY) : 0,
-            sessionKwh: d.ev.delivered_wh / 1000,
-            decisions: liveDecisions.current,
-            stateKey: deriveStateKey(d.soc, d.solar_w, d.requested.ev, d.allocation.ev, served),
-            cloudActive: d.cloud,
-            spikeActive: d.spike,
-            backendMode: "live",
-          });
-        } else {
-          setSnap({ ...s, backendMode: "offline" });
-        }
+        setSnap(merged);
       }
       raf = requestAnimationFrame(frame);
     };
@@ -482,7 +553,7 @@ export function useSolaris(): UseSolaris {
     [asking, messages, snap],
   );
 
-  /* Downsample history for charts (10 Hz pushes, ≤1500 pts → ≤200). */
+  /* Downsample history for charts (4 Hz pushes, ≤1500 pts → ≤200). */
   const history = useMemo(() => {
     const h = snap.history;
     if (h.length <= 200) return h.slice();

@@ -34,6 +34,24 @@ export type AlertItem = {
 
 export type EvStatus = 'idle' | 'charging' | 'throttled' | 'delayed' | 'done';
 
+export type StateKey =
+  | 'low'
+  | 'evfull'
+  | 'evthr'
+  | 'evdel'
+  | 'surplus'
+  | 'night'
+  | 'deficit'
+  | 'cloud'
+  | 'spike'
+  | 'ev';
+
+export type HistoryPoint = {
+  t: number;
+  solar: number;
+  load: number;
+};
+
 export type SimSnapshot = {
   timeHrs: number;
   solarW: number;
@@ -43,10 +61,12 @@ export type SimSnapshot = {
   evStatus: EvStatus;
   evSolarShare: number;
   evEtaMin: number;
+  sessionKwh: number;
   decisions: DecisionEntry[];
   alerts: AlertItem[];
-  stateKey: string;
+  stateKey: StateKey;
   cloudActive: boolean;
   spikeActive: boolean;
   backendMode: 'live' | 'offline';
+  history: HistoryPoint[];
 };

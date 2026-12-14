@@ -1,10 +1,48 @@
 'use client';
 
-import { useEffect, useMemo, useRef } from 'react';
+/**
+ * Night-2 §2.0 — jitter-free village scene.
+ *
+ * What changed vs Night 1 and why the old view shook:
+ * 1. No per-render `target={[...]}` / `ref` closures on the camera controls:
+ *    the home target is a module constant, the target is set imperatively
+ *    once, and the controls ref is a stable `useRef` object.
+ * 2. The scene (almost) never re-renders: per-frame sim values live in the
+ *    mutable `sceneLive` store (lib/useSolaris.ts, written every rAF) and are
+ *    read inside `useFrame`, which only mutates three.js objects. The exported
+ *    component is `memo`'d and ignores continuous snap fields; all static
+ *    parts are `memo`'d with no props (render once).
+ * 3. `sceneLive` is the single source of truth for the 3D view in live AND
+ *    offline mode. `Dynamics` damps every continuous value toward its target
+ *    with frame-rate-independent `THREE.MathUtils.damp` (clock time wraps
+ *    around midnight) — nothing ever snaps, including on backend poll jumps.
+ * 4. OrbitControls + CameraRig are replaced by drei `CameraControls` with
+ *    polar limits, distance limits, smooth transitions for the scripted tour
+ *    (eased per-frame driver over `setLookAt(..., false)`), and a slow auto-rotate that pauses on user
+ *    interaction and resumes after 5 s.
+ * 5. Shadow frustum fixed (`bottom={-20}`), one shadow-casting light, tight
+ *    frustum, bias + normalBias, 2048 map.
+ * 6. Labels stay DOM-based (no runtime font CDN) but gain `occlude` and a
+ *    per-frame camera-distance fade driven by `useFrame`, not React state.
+ * 7. Perf: dpr capped at [1, 1.5], `AdaptiveDpr` + `PerformanceMonitor`
+ *    (SMAA/Vignette drop out under sustained load), instanced trees / poles /
+ *    panels / flow dots, one EffectComposer (Bloom + SMAA + subtle Vignette).
+ */
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { Canvas, useFrame } from '@react-three/fiber';
-import { ContactShadows, Html, OrbitControls } from '@react-three/drei';
-import { Bloom, EffectComposer } from '@react-three/postprocessing';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import {
+  AdaptiveDpr,
+  CameraControls,
+  ContactShadows,
+  Html,
+  Instance,
+  Instances,
+  PerformanceMonitor,
+} from '@react-three/drei';
+import type { CameraControls as CameraControlsImpl } from '@react-three/drei';
+import { Bloom, EffectComposer, SMAA, Vignette } from '@react-three/postprocessing';
+import { sceneLive } from '../lib/useSolaris';
 import type { SimSnapshot } from './scene/types';
 
 export type CamGoal = {
@@ -18,8 +56,34 @@ export type VillageSceneProps = {
   camGoal: CamGoal | null;
 };
 
+/* Debug/verification handles (used by Playwright probes, not by the UI). */
+declare global {
+  interface Window {
+    __solarisFps?: number;
+    __solarisCam?: {
+      target: () => [number, number, number];
+      position: () => [number, number, number];
+    };
+  }
+}
+
 const NIGHT = new THREE.Color(0x0a1030);
 const DAY = new THREE.Color(0x87ceeb);
+
+/* ---- Stable module-level constants (never re-created per render). ---- */
+const DEG = Math.PI / 180;
+const CAM_HOME_POS: [number, number, number] = [20, 15, 24];
+const CAM_HOME_TGT: [number, number, number] = [1, 1, 1];
+const MIN_POLAR = 20 * DEG;
+const MAX_POLAR = 80 * DEG;
+const MIN_DIST = 6;
+const MAX_DIST = 60;
+/** Slow drift: full orbit in ~2 min. */
+const AUTO_ROTATE_SPEED = 0.05;
+const DPR_RANGE: [number, number] = [1, 1.5];
+const CAMERA_PROPS = { position: CAM_HOME_POS, fov: 50, near: 0.5, far: 250 };
+const GL_PROPS = { antialias: false, powerPreference: 'high-performance' } as const;
+const TAG_ZINDEX: [number, number] = [20, 0];
 
 function dayFactor(timeHrs: number): number {
   return Math.max(0, Math.sin(((timeHrs - 6) / 12) * Math.PI));
@@ -30,167 +94,54 @@ function servedRatio(served: number, requested: number): number {
   return Math.max(0, Math.min(1, served / requested));
 }
 
-type FlowProps = {
-  a: [number, number, number];
-  b: [number, number, number];
-  color: number;
-  watts: number;
+/** Frame-rate-independent damp of a clock hour on the 24 h circle. */
+function dampHour(cur: number, tgt: number, lambda: number, dt: number): number {
+  const diff = ((((tgt - cur) % 24) + 36) % 24) - 12;
+  return (cur + diff * (1 - Math.exp(-lambda * dt)) + 24) % 24;
+}
+
+/**
+ * Damped ("render") values, written by `Dynamics` every frame and read by
+ * `Flows`. Together with `sceneLive` (targets) this is the single source of
+ * truth for 3D motion — plain mutable fields, zero React state.
+ */
+const smoothScene = {
+  solarW: 0,
+  battNet: 0,
+  clinic: 0,
+  homes: 0,
+  shops: 0,
+  ev: 0,
 };
 
-// One energy path: a dim line plus 8 glowing dots whose drift speed scales with watts.
-// Negative watts reverse the drift (used for the battery leg when charging).
-function Flow({ a, b, color, watts }: FlowProps) {
-  const dots = useRef<Array<THREE.Mesh | null>>([]);
-  const u = useRef(0);
-  const va = useMemo(() => new THREE.Vector3(a[0], a[1], a[2]), [a]);
-  const vb = useMemo(() => new THREE.Vector3(b[0], b[1], b[2]), [b]);
-  const lineGeom = useMemo(() => new THREE.BufferGeometry().setFromPoints([va, vb]), [va, vb]);
-  const lineMat = useMemo(
-    () => new THREE.LineBasicMaterial({ color: 0x888888, transparent: true, opacity: 0.45 }),
-    [],
-  );
-  const lineObj = useMemo(() => new THREE.Line(lineGeom, lineMat), [lineGeom, lineMat]);
-  useEffect(() => {
-    return () => {
-      lineGeom.dispose();
-      lineMat.dispose();
-    };
-  }, [lineGeom, lineMat]);
+type SmoothState = {
+  timeHrs: number;
+  solarW: number;
+  soc: number;
+  clinic: number;
+  homes: number;
+  shops: number;
+  ev: number;
+  battNet: number;
+  cloudMix: number;
+  spikeMix: number;
+  glow: number;
+};
 
-  useFrame((_, dt) => {
-    const clamped = Math.min(dt, 0.1);
-    u.current = (u.current + clamped * Math.sign(watts) * (0.3 + Math.abs(watts) / 400) + 1) % 1;
-    const on = Math.abs(watts) > 2;
-    for (let i = 0; i < dots.current.length; i += 1) {
-      const m = dots.current[i];
-      if (m === null || m === undefined) continue;
-      m.visible = on;
-      if (on) m.position.lerpVectors(va, vb, (u.current + i / 8) % 1);
-    }
-  });
-
-  return (
-    <group>
-      <primitive object={lineObj} />
-      {Array.from({ length: 8 }, (__, i) => (
-        <mesh
-          key={i}
-          ref={(m) => {
-            dots.current[i] = m;
-          }}
-        >
-          <sphereGeometry args={[0.16, 8, 8]} />
-          <meshBasicMaterial color={color} toneMapped={false} />
-        </mesh>
-      ))}
-    </group>
-  );
-}
-
-function HubLed() {
-  const mat = useRef<THREE.MeshStandardMaterial | null>(null);
-  useFrame(({ clock }) => {
-    if (mat.current !== null) mat.current.emissiveIntensity = 1 + Math.sin(clock.elapsedTime * 5);
-  });
-  return (
-    <mesh position={[0, 0.65, 0]}>
-      <boxGeometry args={[0.3, 0.1, 0.3]} />
-      <meshStandardMaterial ref={mat} color={0x00e676} emissive={0x00e676} emissiveIntensity={1} toneMapped={false} />
-    </mesh>
-  );
-}
-
-function EvScreen({ charging }: { charging: boolean }) {
-  const mat = useRef<THREE.MeshStandardMaterial | null>(null);
-  useFrame(({ clock }) => {
-    if (mat.current !== null) {
-      mat.current.emissiveIntensity = charging ? 1.5 + Math.sin(clock.elapsedTime * 6.67) : 0;
-    }
-  });
-  return (
-    <mesh name="EV_Screen" position={[0, 1.5, 8.27]}>
-      <boxGeometry args={[0.4, 0.5, 0.05]} />
-      <meshStandardMaterial
-        ref={mat}
-        color={0x00e5ff}
-        emissive={0x00e5ff}
-        emissiveIntensity={0}
-        toneMapped={false}
-      />
-    </mesh>
-  );
-}
-
-function CameraRig({
-  camGoal,
-  targetRef,
-}: {
-  camGoal: CamGoal | null;
-  targetRef: { current: THREE.Vector3 | null };
-}) {
-  const posGoal = useMemo(() => new THREE.Vector3(), []);
-  const tgtGoal = useMemo(() => new THREE.Vector3(), []);
-  useFrame(({ camera }, dt) => {
-    if (camGoal === null) return;
-    posGoal.set(camGoal.pos[0], camGoal.pos[1], camGoal.pos[2]);
-    tgtGoal.set(camGoal.tgt[0], camGoal.tgt[1], camGoal.tgt[2]);
-    const k = Math.min(1, dt * 1.5);
-    camera.position.lerp(posGoal, k);
-    if (targetRef.current !== null) targetRef.current.lerp(tgtGoal, k);
-  });
-  return null;
-}
-
-function Tag({ position, text }: { position: [number, number, number]; text: string }) {
-  return (
-    <Html position={position} center zIndexRange={[20, 0]}>
-      <div
-        className="scene-tag"
-        style={{
-          background: 'rgba(0,0,0,0.65)',
-          color: '#fff',
-          padding: '2px 8px',
-          borderRadius: 6,
-          fontSize: 12,
-          fontWeight: 600,
-          whiteSpace: 'nowrap',
-          pointerEvents: 'none',
-        }}
-      >
-        {text}
-      </div>
-    </Html>
-  );
-}
-
-function Acacia({ x, z, s }: { x: number; z: number; s: number }) {
-  return (
-    <group position={[x, 0, z]} scale={s}>
-      <mesh position={[0, 0.6, 0]} castShadow>
-        <cylinderGeometry args={[0.12, 0.2, 1.2, 6]} />
-        <meshStandardMaterial color={0x6d4c2f} roughness={0.9} />
-      </mesh>
-      <mesh position={[0, 1.5, 0]} scale={[1, 0.35, 1]} castShadow>
-        <sphereGeometry args={[1.6, 10, 8]} />
-        <meshStandardMaterial color={0x4d7c3a} roughness={0.9} />
-      </mesh>
-    </group>
-  );
-}
-
-function PowerPole({ x, z }: { x: number; z: number }) {
-  return (
-    <group position={[x, 0, z]}>
-      <mesh position={[0, 2, 0]} castShadow>
-        <cylinderGeometry args={[0.09, 0.12, 4, 6]} />
-        <meshStandardMaterial color={0x4e342e} roughness={0.9} />
-      </mesh>
-      <mesh position={[0, 3.5, 0]} castShadow>
-        <boxGeometry args={[1.2, 0.12, 0.12]} />
-        <meshStandardMaterial color={0x4e342e} roughness={0.9} />
-      </mesh>
-    </group>
-  );
+function freshSmooth(): SmoothState {
+  return {
+    timeHrs: sceneLive.timeHrs,
+    solarW: sceneLive.solarW,
+    soc: sceneLive.soc,
+    clinic: sceneLive.clinic,
+    homes: sceneLive.homes,
+    shops: sceneLive.shops,
+    ev: sceneLive.ev,
+    battNet: sceneLive.battNet,
+    cloudMix: sceneLive.cloud ? 1 : 0,
+    spikeMix: sceneLive.spike ? 1 : 0,
+    glow: 1,
+  };
 }
 
 const TREE_SPOTS: Array<[number, number, number]> = [
@@ -219,93 +170,48 @@ const POLE_SPOTS: Array<[number, number]> = [
 
 const HOME_XS = [6, 8.4, 10.8];
 
-function SceneContent({ snap, autoRotate, camGoal }: VillageSceneProps) {
-  const controlsTarget = useRef<THREE.Vector3 | null>(null);
-  const day = dayFactor(snap.timeHrs);
-  const ang = ((snap.timeHrs - 6) / 12) * Math.PI;
-  const sunPos: [number, number, number] = [28 * Math.cos(ang), 22 * Math.sin(ang), -8];
-  const bg = useMemo(() => {
-    const c = NIGHT.clone().lerp(DAY, Math.min(1, day * 1.5) * (snap.cloudActive ? 0.6 : 1));
-    return `#${c.getHexString()}`;
-  }, [day, snap.cloudActive]);
+const PANEL_SPOTS: Array<[number, number]> = Array.from({ length: 6 }, (__, i) => [
+  -10 + (i % 3) * 2.2,
+  -5 + Math.floor(i / 3) * 1.8,
+]);
 
-  const glow = day < 0.3 ? 2 : 0.4;
-  const cliRatio = servedRatio(snap.alloc.clinic, snap.req.clinic);
-  const homeRatio = servedRatio(snap.alloc.homes, snap.req.homes);
-  const shopRatio = servedRatio(snap.alloc.shops, snap.req.shops);
-
-  const batColor = snap.soc < 20 ? 0xe53935 : snap.soc < 50 ? 0xffb300 : 0x66bb6a;
-  const batScaleY = Math.max(0.02, (snap.soc / 100) * 1.9);
-  const bodaVisible = snap.evStatus !== 'idle' && snap.evStatus !== 'done';
-  const charging = snap.alloc.ev > 1;
-
+/**
+ * Everything that never moves. `memo` + zero props = renders exactly once,
+ * so the 4 Hz dashboard updates can never disturb it.
+ */
+const StaticWorld = memo(function StaticWorld() {
   return (
-    <>
-      <color attach="background" args={[bg]} />
-      <hemisphereLight args={[0xbbddff, 0x223322, 0.15 + 0.45 * day]} />
-      <directionalLight
-        position={sunPos}
-        intensity={1.6 * day * (snap.cloudActive ? 0.35 : 1)}
-        color={0xffeecc}
-        castShadow
-        shadow-camera-left={-20}
-        shadow-camera-right={20}
-        shadow-camera-top={20}
-        shadow-camera-bottom={20}
-      />
-      <mesh position={sunPos}>
-        <sphereGeometry args={[1.3, 24, 16]} />
-        <meshBasicMaterial color={0xffcc33} toneMapped={false} />
-      </mesh>
-      {snap.spikeActive ? (
-        <pointLight position={[8, 3, 6]} color={0xff7043} intensity={6} distance={12} />
-      ) : null}
-
+    <group>
       {/* Ground */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
         <circleGeometry args={[32, 48]} />
         <meshStandardMaterial color={0x5a7d3a} roughness={1} />
       </mesh>
-      <ContactShadows position={[0, 0.02, 0]} opacity={0.45} scale={60} blur={2} far={8} />
+      {/* Static capture: nothing on the ground moves, so render once. */}
+      <ContactShadows position={[0, 0.02, 0]} opacity={0.45} scale={60} blur={2} far={8} frames={1} />
 
-      {/* Solar array: 6 tilted panels near (-8, 1.2, -4) */}
-      {Array.from({ length: 6 }, (__, i) => {
-        const x = -10 + (i % 3) * 2.2;
-        const z = -5 + Math.floor(i / 3) * 1.8;
-        return (
-          <mesh key={i} position={[x, 1.2, z]} rotation={[-0.5, 0, 0]} castShadow receiveShadow>
-            <boxGeometry args={[2, 0.1, 1.4]} />
-            <meshStandardMaterial color={0x0d2a6b} metalness={0.6} roughness={0.3} />
-          </mesh>
-        );
-      })}
-      <Tag position={[-8, 3.3, -4.2]} text="Solar / Jua" />
+      {/* Solar array: 6 tilted panels near (-8, 1.2, -4), instanced. */}
+      <Instances limit={PANEL_SPOTS.length} castShadow receiveShadow frustumCulled={false}>
+        <boxGeometry args={[2, 0.1, 1.4]} />
+        <meshStandardMaterial color={0x0d2a6b} metalness={0.6} roughness={0.3} />
+        {PANEL_SPOTS.map(([x, z]) => (
+          <Instance key={`${x},${z}`} position={[x, 1.2, z]} rotation={[-0.5, 0, 0]} />
+        ))}
+      </Instances>
 
-      {/* Battery hut with charge bar */}
+      {/* Battery hut shell (the glowing charge bar lives in Dynamics). */}
       <mesh position={[-8, 1.1, 4]} castShadow receiveShadow>
         <boxGeometry args={[1.8, 2.2, 1.4]} />
         <meshStandardMaterial color={0x90a4ae} transparent opacity={0.25} roughness={0.4} />
       </mesh>
-      <mesh position={[-8, batScaleY / 2 + 0.05, 4]} scale={[1, batScaleY, 1]}>
-        <boxGeometry args={[1.5, 1, 1.1]} />
-        <meshStandardMaterial
-          color={batColor}
-          emissive={batColor}
-          emissiveIntensity={0.6}
-          toneMapped={false}
-        />
-      </mesh>
-      <Tag position={[-8, 3.4, 4]} text="Battery / Betri" />
 
-      {/* ESP32 hub */}
+      {/* ESP32 hub box (the blinking LED lives in HubLed). */}
       <mesh position={[0, 0.3, 0]} castShadow receiveShadow>
         <boxGeometry args={[1.2, 0.6, 1.2]} />
         <meshStandardMaterial color={0x263238} roughness={0.6} />
       </mesh>
-      <HubLed />
-      <Tag position={[0, 1.8, 0]} text="ESP32 + AI" />
 
-      {/* Clinic */}
+      {/* Clinic shell + roof cross (window glow lives in Dynamics). */}
       <mesh position={[8, 1.25, -6]} castShadow receiveShadow>
         <boxGeometry args={[3, 2.5, 3]} />
         <meshStandardMaterial color={0xf5f5f5} roughness={0.8} />
@@ -318,19 +224,9 @@ function SceneContent({ snap, autoRotate, camGoal }: VillageSceneProps) {
         <boxGeometry args={[1.2, 0.06, 0.3]} />
         <meshStandardMaterial color={0xff1744} emissive={0xff1744} emissiveIntensity={0.4} />
       </mesh>
-      <mesh name="Clinic_Window" position={[8, 1.4, -4.48]}>
-        <boxGeometry args={[2.2, 0.7, 0.05]} />
-        <meshStandardMaterial
-          color={0xffe08a}
-          emissive={0xffc94d}
-          emissiveIntensity={glow * cliRatio}
-          toneMapped={false}
-        />
-      </mesh>
-      <Tag position={[8, 4, -6]} text="Clinic / Kliniki" />
 
-      {/* Homes */}
-      {HOME_XS.map((x, i) => (
+      {/* Homes shells + roofs. */}
+      {HOME_XS.map((x) => (
         <group key={x}>
           <mesh position={[x, 0.7, 0]} castShadow receiveShadow>
             <boxGeometry args={[1.7, 1.4, 1.7]} />
@@ -340,93 +236,666 @@ function SceneContent({ snap, autoRotate, camGoal }: VillageSceneProps) {
             <coneGeometry args={[1.4, 1, 4]} />
             <meshStandardMaterial color={0x8d4b2a} roughness={0.9} />
           </mesh>
-          <mesh name={`Home_Window_${i}`} position={[x, 0.8, 0.86]}>
-            <boxGeometry args={[0.7, 0.5, 0.05]} />
-            <meshStandardMaterial
-              color={0xffe08a}
-              emissive={0xffc94d}
-              emissiveIntensity={glow * homeRatio}
-              toneMapped={false}
-            />
-          </mesh>
         </group>
       ))}
-      <Tag position={[8.4, 3.2, 0]} text="Homes / Nyumba" />
 
-      {/* Shops */}
+      {/* Shops body. */}
       <mesh position={[8, 1, 6]} castShadow receiveShadow>
         <boxGeometry args={[4.5, 2, 2.5]} />
         <meshStandardMaterial color={0xffb74d} roughness={0.85} />
       </mesh>
-      <mesh name="Shop_Window" position={[8, 1.1, 7.27]}>
-        <boxGeometry args={[3.5, 0.8, 0.05]} />
-        <meshStandardMaterial
-          color={0xffe08a}
-          emissive={0xffc94d}
-          emissiveIntensity={glow * shopRatio}
-          toneMapped={false}
-        />
-      </mesh>
-      <Tag position={[8, 3.4, 6]} text="Shops / Maduka" />
 
-      {/* Charger post + e-boda */}
+      {/* Charger post (screen + boda live in Dynamics). */}
       <mesh position={[0, 1, 8]} castShadow receiveShadow>
         <boxGeometry args={[0.5, 2, 0.5]} />
         <meshStandardMaterial color={0x37474f} roughness={0.6} />
       </mesh>
-      <EvScreen charging={charging} />
-      <group position={[1.8, 0, 8.3]} visible={bodaVisible}>
+
+      {/* Acacia trees, instanced: trunks + flattened canopies. */}
+      <Instances limit={TREE_SPOTS.length} castShadow frustumCulled={false}>
+        <cylinderGeometry args={[0.12, 0.2, 1.2, 6]} />
+        <meshStandardMaterial color={0x6d4c2f} roughness={0.9} />
+        {TREE_SPOTS.map(([x, z, s]) => (
+          <Instance key={`${x},${z}`} position={[x, 0.6 * s, z]} scale={s} />
+        ))}
+      </Instances>
+      <Instances limit={TREE_SPOTS.length} castShadow frustumCulled={false}>
+        <sphereGeometry args={[1.6, 10, 8]} />
+        <meshStandardMaterial color={0x4d7c3a} roughness={0.9} />
+        {TREE_SPOTS.map(([x, z, s]) => (
+          <Instance key={`${x},${z}`} position={[x, 1.5 * s, z]} scale={[s, 0.35 * s, s]} />
+        ))}
+      </Instances>
+
+      {/* Power poles, instanced: poles + crossbars. */}
+      <Instances limit={POLE_SPOTS.length} castShadow frustumCulled={false}>
+        <cylinderGeometry args={[0.09, 0.12, 4, 6]} />
+        <meshStandardMaterial color={0x4e342e} roughness={0.9} />
+        {POLE_SPOTS.map(([x, z]) => (
+          <Instance key={`${x},${z}`} position={[x, 2, z]} />
+        ))}
+      </Instances>
+      <Instances limit={POLE_SPOTS.length} castShadow frustumCulled={false}>
+        <boxGeometry args={[1.2, 0.12, 0.12]} />
+        <meshStandardMaterial color={0x4e342e} roughness={0.9} />
+        {POLE_SPOTS.map(([x, z]) => (
+          <Instance key={`${x},${z}`} position={[x, 3.5, z]} />
+        ))}
+      </Instances>
+    </group>
+  );
+});
+
+const HubLed = memo(function HubLed() {
+  const mat = useRef<THREE.MeshStandardMaterial | null>(null);
+  useFrame(({ clock }) => {
+    if (mat.current !== null) mat.current.emissiveIntensity = 1 + Math.sin(clock.elapsedTime * 5);
+  });
+  return (
+    <mesh position={[0, 0.65, 0]}>
+      <boxGeometry args={[0.3, 0.1, 0.3]} />
+      <meshStandardMaterial ref={mat} color={0x00e676} emissive={0x00e676} emissiveIntensity={1} toneMapped={false} />
+    </mesh>
+  );
+});
+
+const TAG_SPOTS: Array<{ position: [number, number, number]; text: string }> = [
+  { position: [-8, 3.3, -4.2], text: 'Solar / Jua' },
+  { position: [-8, 3.4, 4], text: 'Battery / Betri' },
+  { position: [0, 1.8, 0], text: 'ESP32 + AI' },
+  { position: [8, 4, -6], text: 'Clinic / Kliniki' },
+  { position: [8.4, 3.2, 0], text: 'Homes / Nyumba' },
+  { position: [8, 3.4, 6], text: 'Shops / Maduka' },
+  { position: [0, 3, 8], text: 'E-Boda Charger' },
+];
+
+/**
+ * DOM label with occlusion + camera-distance fade. Opacity is written imperatively
+ * in `useFrame` (no React state), so labels never stutter on sim updates.
+ */
+function Tag({ position, text }: { position: [number, number, number]; text: string }) {
+  const div = useRef<HTMLDivElement | null>(null);
+  const anchor = useMemo(() => new THREE.Vector3(position[0], position[1], position[2]), [position]);
+  useFrame(({ camera }) => {
+    const el = div.current;
+    if (el === null) return;
+    const d = camera.position.distanceTo(anchor);
+    const o = d > 55 ? 0 : d > 38 ? 1 - (d - 38) / 17 : 1;
+    el.style.opacity = o.toFixed(2);
+  });
+  return (
+    <Html position={position} center occlude zIndexRange={TAG_ZINDEX} style={{ pointerEvents: 'none' }}>
+      <div
+        ref={div}
+        className="scene-tag"
+        style={{
+          background: 'rgba(0,0,0,0.65)',
+          color: '#fff',
+          padding: '2px 8px',
+          borderRadius: 6,
+          fontSize: 12,
+          fontWeight: 600,
+          whiteSpace: 'nowrap',
+          pointerEvents: 'none',
+        }}
+      >
+        {text}
+      </div>
+    </Html>
+  );
+}
+
+const Tags = memo(function Tags() {
+  return (
+    <>
+      {TAG_SPOTS.map((t) => (
+        <Tag key={t.text} position={t.position} text={t.text} />
+      ))}
+    </>
+  );
+});
+
+/* Hoisted geometry args for Dynamics (r3f rebuilds geometry when `args` identity changes). */
+const HEMI_ARGS: [number, number, number] = [0xbbddff, 0x223322, 0.4];
+const SUN_SPHERE_ARGS: [number, number, number] = [1.3, 24, 16];
+const CLINIC_WIN_ARGS: [number, number, number] = [2.2, 0.7, 0.05];
+const HOME_WIN_ARGS: [number, number, number] = [0.7, 0.5, 0.05];
+const SHOP_WIN_ARGS: [number, number, number] = [3.5, 0.8, 0.05];
+const BATT_BAR_ARGS: [number, number, number] = [1.5, 1, 1.1];
+const EV_SCREEN_ARGS: [number, number, number] = [0.4, 0.5, 0.05];
+const BODA_BODY_ARGS: [number, number, number] = [1.6, 0.4, 0.35];
+const BODA_WHEEL_ARGS: [number, number, number, number] = [0.32, 0.09, 8, 16];
+const SPIKE_POS: [number, number, number] = [8, 3, 6];
+const BODA_WHEEL_XS = [-0.65, 0.65];
+
+/**
+ * Every sim-driven visual: sun, sky, lights, window glow, battery bar, boda,
+ * charger screen, spike light. One `useFrame` damps all continuous values
+ * toward `sceneLive` targets and mutates objects — zero React re-renders.
+ */
+const Dynamics = memo(function Dynamics() {
+  const scene = useThree((s) => s.scene);
+  const bg = useMemo(() => new THREE.Color(0x87ceeb), []);
+  useEffect(() => {
+    scene.background = bg;
+    return () => {
+      scene.background = null;
+    };
+  }, [scene, bg]);
+
+  const sunLight = useRef<THREE.DirectionalLight | null>(null);
+  const hemi = useRef<THREE.HemisphereLight | null>(null);
+  const spike = useRef<THREE.PointLight | null>(null);
+  const sunBall = useRef<THREE.Mesh | null>(null);
+  const cliMat = useRef<THREE.MeshStandardMaterial | null>(null);
+  const homeMats = useRef<Array<THREE.MeshStandardMaterial | null>>([]);
+  const shopMat = useRef<THREE.MeshStandardMaterial | null>(null);
+  const barMesh = useRef<THREE.Mesh | null>(null);
+  const barMat = useRef<THREE.MeshStandardMaterial | null>(null);
+  const boda = useRef<THREE.Group | null>(null);
+  const evMat = useRef<THREE.MeshStandardMaterial | null>(null);
+
+  const sm = useRef<SmoothState | null>(null);
+  if (sm.current === null) sm.current = freshSmooth();
+  const tmpColor = useMemo(() => new THREE.Color(), []);
+  const battTarget = useMemo(() => new THREE.Color(0x66bb6a), []);
+  const sunVec = useMemo(() => new THREE.Vector3(28, 8, -8), []);
+
+  useFrame(({ clock }, rawDt) => {
+    const dt = Math.min(rawDt, 0.1);
+    const L = sceneLive;
+    const s = sm.current;
+    if (s === null) return;
+    s.timeHrs = dampHour(s.timeHrs, L.timeHrs, 2.5, dt);
+    s.solarW = THREE.MathUtils.damp(s.solarW, L.solarW, 3, dt);
+    s.soc = THREE.MathUtils.damp(s.soc, L.soc, 3, dt);
+    s.clinic = THREE.MathUtils.damp(s.clinic, L.clinic, 4, dt);
+    s.homes = THREE.MathUtils.damp(s.homes, L.homes, 4, dt);
+    s.shops = THREE.MathUtils.damp(s.shops, L.shops, 4, dt);
+    s.ev = THREE.MathUtils.damp(s.ev, L.ev, 4, dt);
+    s.battNet = THREE.MathUtils.damp(s.battNet, L.battNet, 4, dt);
+    s.cloudMix = THREE.MathUtils.damp(s.cloudMix, L.cloud ? 1 : 0, 2, dt);
+    s.spikeMix = THREE.MathUtils.damp(s.spikeMix, L.spike ? 1 : 0, 3, dt);
+    smoothScene.solarW = s.solarW;
+    smoothScene.battNet = s.battNet;
+    smoothScene.clinic = s.clinic;
+    smoothScene.homes = s.homes;
+    smoothScene.shops = s.shops;
+    smoothScene.ev = s.ev;
+
+    const day = dayFactor(s.timeHrs);
+    const ang = ((s.timeHrs - 6) / 12) * Math.PI;
+    sunVec.set(28 * Math.cos(ang), 22 * Math.sin(ang), -8);
+    const cloudDim = 1 - 0.65 * s.cloudMix;
+    if (sunBall.current !== null) sunBall.current.position.copy(sunVec);
+    if (sunLight.current !== null) {
+      sunLight.current.position.copy(sunVec);
+      sunLight.current.intensity = 1.6 * day * cloudDim;
+    }
+    if (hemi.current !== null) hemi.current.intensity = 0.15 + 0.45 * day * (1 - 0.3 * s.cloudMix);
+    tmpColor.copy(NIGHT).lerp(DAY, Math.min(1, day * 1.5) * (1 - 0.4 * s.cloudMix));
+    bg.copy(tmpColor);
+
+    s.glow = THREE.MathUtils.damp(s.glow, day < 0.3 ? 2 : 0.4, 3, dt);
+    if (cliMat.current !== null) cliMat.current.emissiveIntensity = s.glow * servedRatio(s.clinic, L.reqClinic);
+    for (const m of homeMats.current) {
+      if (m !== null) m.emissiveIntensity = s.glow * servedRatio(s.homes, L.reqHomes);
+    }
+    if (shopMat.current !== null) shopMat.current.emissiveIntensity = s.glow * servedRatio(s.shops, L.reqShops);
+
+    const sy = Math.max(0.02, (s.soc / 100) * 1.9);
+    if (barMesh.current !== null) {
+      barMesh.current.scale.set(1, sy, 1);
+      barMesh.current.position.set(-8, sy / 2 + 0.05, 4);
+    }
+    if (barMat.current !== null) {
+      battTarget.setHex(s.soc < 20 ? 0xe53935 : s.soc < 50 ? 0xffb300 : 0x66bb6a);
+      barMat.current.color.lerp(battTarget, 1 - Math.exp(-3 * dt));
+      barMat.current.emissive.copy(barMat.current.color);
+    }
+
+    if (spike.current !== null) {
+      spike.current.intensity = 6 * s.spikeMix;
+      spike.current.visible = s.spikeMix > 0.02;
+    }
+    if (boda.current !== null) boda.current.visible = L.bodaVisible;
+    if (evMat.current !== null) {
+      const target = L.charging ? 1.5 + Math.sin(clock.elapsedTime * 6.67) : 0;
+      evMat.current.emissiveIntensity = THREE.MathUtils.damp(evMat.current.emissiveIntensity, target, 6, dt);
+    }
+  });
+
+  return (
+    <>
+      <hemisphereLight ref={hemi} args={HEMI_ARGS} />
+      {/* The single shadow-casting light. Frustum fits the village (±20);
+          bottom is -20 (was +20, a degenerate frustum). */}
+      <directionalLight
+        ref={sunLight}
+        color={0xffeecc}
+        intensity={1}
+        castShadow
+        shadow-mapSize-width={2048}
+        shadow-mapSize-height={2048}
+        shadow-camera-left={-20}
+        shadow-camera-right={20}
+        shadow-camera-top={20}
+        shadow-camera-bottom={-20}
+        shadow-camera-near={1}
+        shadow-camera-far={80}
+        shadow-bias={-0.0002}
+        shadow-normalBias={0.02}
+      />
+      <mesh ref={sunBall}>
+        <sphereGeometry args={SUN_SPHERE_ARGS} />
+        <meshBasicMaterial color={0xffcc33} toneMapped={false} />
+      </mesh>
+      <pointLight ref={spike} position={SPIKE_POS} color={0xff7043} intensity={0} distance={12} visible={false} />
+
+      <mesh name="Clinic_Window" position={[8, 1.4, -4.48]}>
+        <boxGeometry args={CLINIC_WIN_ARGS} />
+        <meshStandardMaterial
+          ref={cliMat}
+          color={0xffe08a}
+          emissive={0xffc94d}
+          emissiveIntensity={1}
+          toneMapped={false}
+        />
+      </mesh>
+      {HOME_XS.map((x, i) => (
+        <mesh key={x} name={`Home_Window_${i}`} position={[x, 0.8, 0.86]}>
+          <boxGeometry args={HOME_WIN_ARGS} />
+          <meshStandardMaterial
+            ref={(m) => {
+              homeMats.current[i] = m;
+            }}
+            color={0xffe08a}
+            emissive={0xffc94d}
+            emissiveIntensity={1}
+            toneMapped={false}
+          />
+        </mesh>
+      ))}
+      <mesh name="Shop_Window" position={[8, 1.1, 7.27]}>
+        <boxGeometry args={SHOP_WIN_ARGS} />
+        <meshStandardMaterial
+          ref={shopMat}
+          color={0xffe08a}
+          emissive={0xffc94d}
+          emissiveIntensity={1}
+          toneMapped={false}
+        />
+      </mesh>
+
+      <mesh name="Battery_Level" ref={barMesh} position={[-8, 1, 4]}>
+        <boxGeometry args={BATT_BAR_ARGS} />
+        <meshStandardMaterial
+          ref={barMat}
+          color={0x66bb6a}
+          emissive={0x66bb6a}
+          emissiveIntensity={0.6}
+          toneMapped={false}
+        />
+      </mesh>
+
+      <mesh name="EV_Screen" position={[0, 1.5, 8.27]}>
+        <boxGeometry args={EV_SCREEN_ARGS} />
+        <meshStandardMaterial
+          ref={evMat}
+          color={0x00e5ff}
+          emissive={0x00e5ff}
+          emissiveIntensity={0}
+          toneMapped={false}
+        />
+      </mesh>
+      <group ref={boda} position={[1.8, 0, 8.3]} visible={false}>
         <mesh position={[0, 0.75, 0]} castShadow>
-          <boxGeometry args={[1.6, 0.4, 0.35]} />
+          <boxGeometry args={BODA_BODY_ARGS} />
           <meshStandardMaterial color={0xe53935} roughness={0.5} />
         </mesh>
-        {[-0.65, 0.65].map((x) => (
+        {BODA_WHEEL_XS.map((x) => (
           <mesh key={x} position={[x, 0.4, 0]}>
-            <torusGeometry args={[0.32, 0.09, 8, 16]} />
+            <torusGeometry args={BODA_WHEEL_ARGS} />
             <meshStandardMaterial color={0x111111} roughness={0.8} />
           </mesh>
         ))}
       </group>
-      <Tag position={[0, 3, 8]} text="E-Boda Charger" />
-
-      {/* Depth: acacia trees + power poles */}
-      {TREE_SPOTS.map(([x, z, s]) => (
-        <Acacia key={`${x},${z}`} x={x} z={z} s={s} />
-      ))}
-      {POLE_SPOTS.map(([x, z]) => (
-        <PowerPole key={`${x},${z}`} x={x} z={z} />
-      ))}
-
-      {/* Energy flows (speed scales with watts from snap) */}
-      <Flow a={[-8, 1.3, -4]} b={[0, 0.6, 0]} color={0xffd54f} watts={snap.solarW} />
-      {/* Signed battery power: discharge runs battery -> hub, charge runs hub -> battery. */}
-      <Flow a={[-8, 1.2, 4]} b={[0, 0.6, 0]} color={0x66bb6a} watts={snap.alloc.dischargeW - snap.alloc.batteryCharge} />
-      <Flow a={[0, 0.6, 0]} b={[8, 1, -4.4]} color={0xff5252} watts={snap.alloc.clinic} />
-      <Flow a={[0, 0.6, 0]} b={[8.4, 0.8, 0.9]} color={0xffffff} watts={snap.alloc.homes} />
-      <Flow a={[0, 0.6, 0]} b={[8, 1, 7.2]} color={0x42a5f5} watts={snap.alloc.shops} />
-      <Flow a={[0, 0.6, 0]} b={[0, 1.2, 8.3]} color={0x00e5ff} watts={snap.alloc.ev} />
-
-      <OrbitControls
-        ref={(c) => {
-          controlsTarget.current = c === null ? null : c.target;
-        }}
-        target={[1, 1, 1]}
-        enableDamping
-        autoRotate={autoRotate}
-        autoRotateSpeed={0.3}
-      />
-      <CameraRig camGoal={camGoal} targetRef={controlsTarget} />
-      <EffectComposer>
-        <Bloom luminanceThreshold={0.55} intensity={0.6} mipmapBlur />
-      </EffectComposer>
     </>
   );
+});
+
+const FLOW_DEFS = [
+  { a: [-8, 1.3, -4] as const, b: [0, 0.6, 0] as const, color: 0xffd54f, key: 'solarW' as const },
+  { a: [-8, 1.2, 4] as const, b: [0, 0.6, 0] as const, color: 0x66bb6a, key: 'battNet' as const },
+  { a: [0, 0.6, 0] as const, b: [8, 1, -4.4] as const, color: 0xff5252, key: 'clinic' as const },
+  { a: [0, 0.6, 0] as const, b: [8.4, 0.8, 0.9] as const, color: 0xffffff, key: 'homes' as const },
+  { a: [0, 0.6, 0] as const, b: [8, 1, 7.2] as const, color: 0x42a5f5, key: 'shops' as const },
+  { a: [0, 0.6, 0] as const, b: [0, 1.2, 8.3] as const, color: 0x00e5ff, key: 'ev' as const },
+];
+const DOTS_PER_FLOW = 8;
+const FLOW_COUNT = FLOW_DEFS.length;
+const DOT_COUNT = FLOW_COUNT * DOTS_PER_FLOW;
+
+/**
+ * Energy-flow particles: ONE InstancedMesh (48 dots, per-instance color) plus
+ * 6 static line segments, driven by a single `useFrame` from the damped
+ * `smoothScene` watts. Negative watts reverse the drift (battery charging).
+ */
+const Flows = memo(function Flows() {
+  const mesh = useMemo(() => {
+    const g = new THREE.SphereGeometry(0.16, 8, 6);
+    const m = new THREE.MeshBasicMaterial({ toneMapped: false });
+    const im = new THREE.InstancedMesh(g, m, DOT_COUNT);
+    im.frustumCulled = false;
+    const c = new THREE.Color();
+    FLOW_DEFS.forEach((f, i) => {
+      c.setHex(f.color);
+      for (let j = 0; j < DOTS_PER_FLOW; j += 1) im.setColorAt(i * DOTS_PER_FLOW + j, c);
+    });
+    if (im.instanceColor !== null) im.instanceColor.needsUpdate = true;
+    const dummy = new THREE.Object3D();
+    dummy.position.set(0, -100, 0);
+    dummy.scale.setScalar(0.0001);
+    dummy.updateMatrix();
+    for (let k = 0; k < DOT_COUNT; k += 1) im.setMatrixAt(k, dummy.matrix);
+    im.instanceMatrix.needsUpdate = true;
+    return im;
+  }, []);
+  useEffect(
+    () => () => {
+      mesh.geometry.dispose();
+      (mesh.material as THREE.Material).dispose();
+      mesh.dispose();
+    },
+    [mesh],
+  );
+
+  const lines = useMemo(() => {
+    const grp = new THREE.Group();
+    const mat = new THREE.LineBasicMaterial({ color: 0x888888, transparent: true, opacity: 0.45 });
+    for (const f of FLOW_DEFS) {
+      const g = new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(f.a[0], f.a[1], f.a[2]),
+        new THREE.Vector3(f.b[0], f.b[1], f.b[2]),
+      ]);
+      grp.add(new THREE.Line(g, mat));
+    }
+    return grp;
+  }, []);
+  useEffect(
+    () => () => {
+      for (const o of lines.children) {
+        if (o instanceof THREE.Line) o.geometry.dispose();
+      }
+      const first = lines.children[0] as THREE.Line | undefined;
+      if (first !== undefined) (first.material as THREE.Material).dispose();
+    },
+    [lines],
+  );
+
+  const ends = useMemo(
+    () =>
+      FLOW_DEFS.map((f) => ({
+        a: new THREE.Vector3(f.a[0], f.a[1], f.a[2]),
+        b: new THREE.Vector3(f.b[0], f.b[1], f.b[2]),
+      })),
+    [],
+  );
+  const phases = useRef<number[]>([0, 0, 0, 0, 0, 0]);
+  const speeds = useRef<number[]>([0, 0, 0, 0, 0, 0]);
+  const dummy = useMemo(() => new THREE.Object3D(), []);
+
+  useFrame((_, rawDt) => {
+    const dt = Math.min(rawDt, 0.1);
+    for (let i = 0; i < FLOW_COUNT; i += 1) {
+      const w = smoothScene[FLOW_DEFS[i].key];
+      const target = Math.abs(w) > 2 ? Math.sign(w) * (0.3 + Math.abs(w) / 400) : 0;
+      const sp = THREE.MathUtils.damp(speeds.current[i], target, 3, dt);
+      speeds.current[i] = sp;
+      phases.current[i] = (phases.current[i] + dt * sp + 1) % 1;
+      const { a, b } = ends[i];
+      const sc = Math.max(0.0001, Math.min(1, Math.abs(sp) * 2.5));
+      for (let j = 0; j < DOTS_PER_FLOW; j += 1) {
+        dummy.position.lerpVectors(a, b, (phases.current[i] + j / DOTS_PER_FLOW) % 1);
+        dummy.scale.setScalar(sc);
+        dummy.updateMatrix();
+        mesh.setMatrixAt(i * DOTS_PER_FLOW + j, dummy.matrix);
+      }
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+  });
+
+  return (
+    <group>
+      <primitive object={lines} />
+      <primitive object={mesh} />
+    </group>
+  );
+});
+
+function easeInOutCubic(t: number): number {
+  return t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
 }
 
-export default function VillageScene({ snap, autoRotate, camGoal }: VillageSceneProps) {
+/** Tour glide duration (seconds at full frame rate; stretches, never snaps, under hitches). */
+const TOUR_GLIDE_S = 2.2;
+const _glidePos = new THREE.Vector3();
+const _glideTgt = new THREE.Vector3();
+
+type TourAnim = {
+  t: number;
+  fp: THREE.Vector3;
+  ft: THREE.Vector3;
+  tp: THREE.Vector3;
+  tt: THREE.Vector3;
+};
+
+/**
+ * Camera: drei CameraControls (replaces OrbitControls + CameraRig).
+ * - Polar 20–80°, distance 6–60, smooth damping.
+ * - Scripted tour poses arrive as `camGoal` and glide over ~2.2 s with an
+ *   eased per-frame driver (hitch-proof: progress uses dt clamped to 50 ms,
+ *   so a slow frame stretches the glide instead of teleporting).
+ * - Slow auto-rotate (azimuth drift) pauses while the user interacts and
+ *   ramps back up 5 s after they let go; off entirely during the tour.
+ */
+function CameraRig({ camGoal, autoRotate }: { camGoal: CamGoal | null; autoRotate: boolean }) {
+  const controls = useRef<CameraControlsImpl | null>(null);
+  const st = useRef({ interacting: false, resumeAt: 0 });
+  const spin = useRef(0);
+  const anim = useRef<TourAnim | null>(null);
+  const autoRef = useRef(autoRotate);
+  autoRef.current = autoRotate;
+  const tourRef = useRef(camGoal !== null);
+  tourRef.current = camGoal !== null;
+
+  useEffect(() => {
+    const c = controls.current;
+    if (c === null) return;
+    c.setTarget(CAM_HOME_TGT[0], CAM_HOME_TGT[1], CAM_HOME_TGT[2], false);
+    const v = new THREE.Vector3();
+    window.__solarisCam = {
+      target: () => {
+        c.getTarget(v);
+        return [v.x, v.y, v.z];
+      },
+      position: () => {
+        c.getPosition(v);
+        return [v.x, v.y, v.z];
+      },
+    };
+    return () => {
+      window.__solarisCam = undefined;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (camGoal === null) {
+      anim.current = null;
+      return;
+    }
+    const c = controls.current;
+    if (c === null) return;
+    const fp = new THREE.Vector3();
+    const ft = new THREE.Vector3();
+    c.getPosition(fp);
+    c.getTarget(ft);
+    anim.current = {
+      t: 0,
+      fp,
+      ft,
+      tp: new THREE.Vector3(camGoal.pos[0], camGoal.pos[1], camGoal.pos[2]),
+      tt: new THREE.Vector3(camGoal.tgt[0], camGoal.tgt[1], camGoal.tgt[2]),
+    };
+  }, [camGoal]);
+
+  const handleStart = useCallback(() => {
+    st.current.interacting = true;
+    /* The user grabbed the camera mid-glide: hand over control immediately. */
+    anim.current = null;
+  }, []);
+  const handleEnd = useCallback(() => {
+    st.current.interacting = false;
+    st.current.resumeAt = performance.now() + 5000;
+  }, []);
+
+  useFrame((_, rawDt) => {
+    const c = controls.current;
+    if (c === null) return;
+    const dt = Math.min(rawDt, 0.1);
+    const s = st.current;
+    const want =
+      autoRef.current && !tourRef.current && !s.interacting && performance.now() >= s.resumeAt;
+    spin.current = THREE.MathUtils.damp(spin.current, want ? AUTO_ROTATE_SPEED : 0, 4, dt);
+    if (Math.abs(spin.current) > 1e-4) c.azimuthAngle += spin.current * dt;
+    const a = anim.current;
+    if (a !== null && !s.interacting) {
+      a.t += Math.min(rawDt, 0.05) / TOUR_GLIDE_S;
+      const k = a.t >= 1 ? 1 : easeInOutCubic(a.t);
+      _glidePos.lerpVectors(a.fp, a.tp, k);
+      _glideTgt.lerpVectors(a.ft, a.tt, k);
+      void c.setLookAt(_glidePos.x, _glidePos.y, _glidePos.z, _glideTgt.x, _glideTgt.y, _glideTgt.z, false);
+      if (a.t >= 1) anim.current = null;
+    }
+  });
+
   return (
-    <Canvas shadows dpr={[1, 2]} camera={{ position: [20, 15, 24], fov: 50 }}>
-      <SceneContent snap={snap} autoRotate={autoRotate} camGoal={camGoal} />
-    </Canvas>
+    <CameraControls
+      ref={controls}
+      makeDefault
+      minPolarAngle={MIN_POLAR}
+      maxPolarAngle={MAX_POLAR}
+      minDistance={MIN_DIST}
+      maxDistance={MAX_DIST}
+      smoothTime={0.8}
+      draggingSmoothTime={0.15}
+      dollySpeed={0.8}
+      onStart={handleStart}
+      onEnd={handleEnd}
+    />
   );
 }
+
+function Effects({ degraded }: { degraded: boolean }) {
+  return (
+    <EffectComposer multisampling={0}>
+      <Bloom luminanceThreshold={0.55} intensity={degraded ? 0.35 : 0.6} mipmapBlur />
+      {!degraded && <SMAA />}
+      {!degraded && <Vignette offset={0.3} darkness={0.45} />}
+    </EffectComposer>
+  );
+}
+
+/** Always-on cheap sampler: Playwright probes read `window.__solarisFps`. */
+const FpsProbe = memo(function FpsProbe() {
+  const acc = useRef({ n: 0, t: 0 });
+  useFrame(() => {
+    const a = acc.current;
+    if (a.t === 0) a.t = performance.now();
+    a.n += 1;
+    const now = performance.now();
+    if (now - a.t >= 500) {
+      const fps = (a.n * 1000) / (now - a.t);
+      window.__solarisFps = Math.round(fps * 10) / 10;
+      const el = document.getElementById('solaris-fps');
+      if (el !== null) el.textContent = `${window.__solarisFps.toFixed(0)} fps`;
+      a.n = 0;
+      a.t = now;
+    }
+  });
+  return null;
+});
+
+function VillageSceneInner({ autoRotate, camGoal }: VillageSceneProps) {
+  const [degraded, setDegraded] = useState(false);
+  const mountT = useRef(0);
+  if (mountT.current === 0) mountT.current = performance.now();
+  /* Ignore slow frames during load/shader warmup so quality starts high. */
+  const onDecline = useCallback(() => {
+    if (performance.now() - mountT.current > 4000) setDegraded(true);
+  }, []);
+  const onIncline = useCallback(() => {
+    setDegraded(false);
+  }, []);
+  const showFps = useMemo(
+    () => typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('fps'),
+    [],
+  );
+  return (
+    <div style={{ position: 'relative', width: '100%', height: '100%' }}>
+      {showFps && (
+        <div
+          id="solaris-fps"
+          style={{
+            position: 'absolute',
+            left: 8,
+            bottom: 8,
+            zIndex: 30,
+            background: 'rgba(0,0,0,0.65)',
+            color: '#7dff9a',
+            fontSize: 11,
+            fontFamily: 'monospace',
+            padding: '2px 6px',
+            borderRadius: 4,
+            pointerEvents: 'none',
+          }}
+        >
+          -- fps
+        </div>
+      )}
+      <Canvas shadows dpr={DPR_RANGE} camera={CAMERA_PROPS} gl={GL_PROPS}>
+        <PerformanceMonitor onDecline={onDecline} onIncline={onIncline} flipflops={3} ms={500}>
+          <StaticWorld />
+          <HubLed />
+          <Tags />
+          <Dynamics />
+          <Flows />
+          <CameraRig camGoal={camGoal} autoRotate={autoRotate} />
+          <FpsProbe />
+          <Effects degraded={degraded} />
+        </PerformanceMonitor>
+        <AdaptiveDpr />
+      </Canvas>
+    </div>
+  );
+}
+
+/**
+ * The scene ignores continuous sim values (they arrive via `sceneLive` + damping),
+ * so dashboard updates at 4 Hz must not re-render it — only camera intent and
+ * discrete state flips get through.
+ */
+function scenePropsEqual(prev: VillageSceneProps, next: VillageSceneProps): boolean {
+  return (
+    prev.autoRotate === next.autoRotate &&
+    prev.camGoal === next.camGoal &&
+    prev.snap.evStatus === next.snap.evStatus &&
+    prev.snap.cloudActive === next.snap.cloudActive &&
+    prev.snap.spikeActive === next.snap.spikeActive &&
+    prev.snap.backendMode === next.snap.backendMode &&
+    prev.snap.stateKey === next.snap.stateKey
+  );
+}
+
+const VillageScene = memo(VillageSceneInner, scenePropsEqual);
+export default VillageScene;
