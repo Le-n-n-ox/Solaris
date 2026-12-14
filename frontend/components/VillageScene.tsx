@@ -28,7 +28,7 @@
  *    (SMAA/Vignette drop out under sustained load), instanced trees / poles /
  *    panels / flow dots, one EffectComposer (Bloom + SMAA + subtle Vignette).
  */
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Component, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import * as THREE from 'three';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import {
@@ -39,6 +39,7 @@ import {
   Instance,
   Instances,
   PerformanceMonitor,
+  useGLTF,
 } from '@react-three/drei';
 import type { CameraControls as CameraControlsImpl } from '@react-three/drei';
 import { Bloom, EffectComposer, SMAA, Vignette } from '@react-three/postprocessing';
@@ -66,6 +67,8 @@ declare global {
       target: () => [number, number, number];
       position: () => [number, number, number];
     };
+    /** True once the Blender e-boda GLB has mounted (verify.mjs checks the asset pipeline). */
+    __solarisGlb?: boolean;
   }
 }
 
@@ -709,6 +712,55 @@ const BODA_WHEEL_XS = [-0.65, 0.65];
  * charger screen, spike light. One `useFrame` damps all continuous values
  * toward `sceneLive` targets and mutates objects — zero React re-renders.
  */
+useGLTF.preload('/models/boda.glb');
+
+/** Procedural fallback boda (also the Suspense placeholder while the GLB loads). */
+const BodaProcedural = memo(function BodaProcedural() {
+  return (
+    <group>
+      <mesh position={[0, 0.75, 0]} castShadow>
+        <boxGeometry args={BODA_BODY_ARGS} />
+        <meshStandardMaterial color={0xe53935} roughness={0.5} />
+      </mesh>
+      {BODA_WHEEL_XS.map((x) => (
+        <mesh key={x} position={[x, 0.4, 0]}>
+          <torusGeometry args={BODA_WHEEL_ARGS} />
+          <meshStandardMaterial color={0x111111} roughness={0.8} />
+        </mesh>
+      ))}
+    </group>
+  );
+});
+
+/** Blender hero asset. Forward +X, ground origin — matches the procedural frame. */
+function BodaGLB() {
+  const gltf = useGLTF('/models/boda.glb');
+  useEffect(() => {
+    gltf.scene.traverse((o) => {
+      if (o instanceof THREE.Mesh) o.castShadow = true;
+    });
+    window.__solarisGlb = true;
+    return () => {
+      window.__solarisGlb = false;
+    };
+  }, [gltf]);
+  return <primitive object={gltf.scene} />;
+}
+
+/** A failed/missing GLB must never break the scene: fall back to procedural. */
+class GlbBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError(): { failed: boolean } {
+    return { failed: true };
+  }
+  componentDidCatch(): void {
+    window.__solarisGlb = false;
+  }
+  render(): ReactNode {
+    return this.state.failed ? <BodaProcedural /> : this.props.children;
+  }
+}
+
 const Dynamics = memo(function Dynamics() {
   const scene = useThree((s) => s.scene);
   const gl = useThree((s) => s.gl);
@@ -1055,16 +1107,11 @@ const Dynamics = memo(function Dynamics() {
       </mesh>
       <primitive object={cable.line} />
       <group ref={boda} position={[BODA_STAGE[0], 0, BODA_STAGE[1]]} visible={false}>
-        <mesh position={[0, 0.75, 0]} castShadow>
-          <boxGeometry args={BODA_BODY_ARGS} />
-          <meshStandardMaterial color={0xe53935} roughness={0.5} />
-        </mesh>
-        {BODA_WHEEL_XS.map((x) => (
-          <mesh key={x} position={[x, 0.4, 0]}>
-            <torusGeometry args={BODA_WHEEL_ARGS} />
-            <meshStandardMaterial color={0x111111} roughness={0.8} />
-          </mesh>
-        ))}
+        <GlbBoundary>
+          <Suspense fallback={<BodaProcedural />}>
+            <BodaGLB />
+          </Suspense>
+        </GlbBoundary>
       </group>
     </>
   );
