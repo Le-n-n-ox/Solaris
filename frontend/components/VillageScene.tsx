@@ -283,6 +283,13 @@ const POLE_SPOTS: Array<[number, number]> = [
 
 const HOME_XS = [6, 8.4, 10.8];
 
+/** E-boda ride path endpoints (x, z): staging corner → charger park spot. */
+const BODA_PARK: [number, number] = [1.8, 8.3];
+const BODA_STAGE: [number, number] = [15, 15.5];
+const POST_TOP: [number, number, number] = [0, 1.9, 8];
+const EV_STATE_COL = new THREE.Color(0x00e5ff);
+const CABLE_PTS = 8;
+
 const PANEL_SPOTS: Array<[number, number]> = Array.from({ length: 6 }, (__, i) => [
   -10 + (i % 3) * 2.2,
   -5 + Math.floor(i / 3) * 1.8,
@@ -365,6 +372,19 @@ const StaticWorld = memo(function StaticWorld({ onFocus }: { onFocus: (key: Focu
       <mesh position={[0, 1, 8]} castShadow receiveShadow>
         <boxGeometry args={[0.5, 2, 0.5]} />
         <meshStandardMaterial color={0x37474f} roughness={0.6} />
+      </mesh>
+      {/* Charger shade roof on four posts. */}
+      {[-0.9, 2.7].map((x) =>
+        [7.3, 9.1].map((z) => (
+          <mesh key={`${x},${z}`} position={[x, 1.3, z]} castShadow>
+            <cylinderGeometry args={[0.06, 0.06, 2.6, 6]} />
+            <meshStandardMaterial color={0x37474f} roughness={0.7} />
+          </mesh>
+        )),
+      )}
+      <mesh position={[0.9, 2.65, 8.2]} castShadow receiveShadow>
+        <boxGeometry args={[4.4, 0.12, 2.6]} />
+        <meshStandardMaterial color={0x78909c} roughness={0.6} metalness={0.3} />
       </mesh>
 
       {/* Invisible click proxies: generous hit boxes so judges can't miss thin
@@ -548,6 +568,25 @@ const Dynamics = memo(function Dynamics() {
   const barMat = useRef<THREE.MeshStandardMaterial | null>(null);
   const boda = useRef<THREE.Group | null>(null);
   const evMat = useRef<THREE.MeshStandardMaterial | null>(null);
+  const evBar = useRef<THREE.Mesh | null>(null);
+  const evBarMat = useRef<THREE.MeshStandardMaterial | null>(null);
+  const bodaPos = useRef({ x: BODA_STAGE[0], z: BODA_STAGE[1], yaw: 0 });
+  const cable = useMemo(() => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(CABLE_PTS * 3), 3));
+    const m = new THREE.LineBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.9 });
+    const l = new THREE.Line(g, m);
+    l.visible = false;
+    l.frustumCulled = false;
+    return { line: l, geo: g, mat: m };
+  }, []);
+  useEffect(
+    () => () => {
+      cable.geo.dispose();
+      cable.mat.dispose();
+    },
+    [cable],
+  );
   const pulseMesh = useRef<THREE.Mesh | null>(null);
   const pulseMat = useRef<THREE.MeshBasicMaterial | null>(null);
   const protK = useRef(0);
@@ -665,11 +704,76 @@ const Dynamics = memo(function Dynamics() {
       spike.current.intensity = 6 * s.spikeMix;
       spike.current.visible = s.spikeMix > 0.02;
     }
-    if (boda.current !== null) boda.current.visible = L.bodaVisible;
-    if (evMat.current !== null) {
-      const target = L.charging ? 1.5 + Math.sin(clock.elapsedTime * 6.67) : 0;
-      evMat.current.emissiveIntensity = THREE.MathUtils.damp(evMat.current.emissiveIntensity, target, 6, dt);
+    // E-boda rides in along the ground when a session starts, rides away when done.
+    const bodaTarget = L.bodaVisible ? BODA_PARK : BODA_STAGE;
+    const bp = bodaPos.current;
+    const nx = THREE.MathUtils.damp(bp.x, bodaTarget[0], 0.9, dt);
+    const nz = THREE.MathUtils.damp(bp.z, bodaTarget[1], 0.9, dt);
+    if (Math.hypot(nx - bp.x, nz - bp.z) > 0.0004) {
+      const targetYaw = Math.atan2(-(nz - bp.z), nx - bp.x);
+      let dy = targetYaw - bp.yaw;
+      while (dy > Math.PI) dy -= Math.PI * 2;
+      while (dy < -Math.PI) dy += Math.PI * 2;
+      bp.yaw += dy * Math.min(1, dt * 4);
     }
+    bp.x = nx;
+    bp.z = nz;
+    const bodaY = terrainH(bp.x, bp.z);
+    const parked = Math.hypot(bp.x - BODA_PARK[0], bp.z - BODA_PARK[1]) < 0.6;
+    const away = Math.hypot(bp.x - BODA_STAGE[0], bp.z - BODA_STAGE[1]) < 0.8;
+    if (boda.current !== null) {
+      boda.current.visible = L.bodaVisible || !away;
+      boda.current.position.set(bp.x, bodaY, bp.z);
+      boda.current.rotation.y = bp.yaw;
+    }
+    // Charger state: off / charging (cyan) / throttled (amber) / waiting (red).
+    const evState = !L.bodaVisible ? 0 : L.charging ? (s.ev >= L.evReq - 1 ? 1 : 2) : 3;
+    EV_STATE_COL.set(evState === 1 ? 0x00e5ff : evState === 2 ? 0xffb300 : evState === 3 ? 0xff5d5d : 0x00e5ff);
+    if (evMat.current !== null) {
+      evMat.current.color.lerp(EV_STATE_COL, 1 - Math.exp(-6 * dt));
+      evMat.current.emissive.copy(evMat.current.color);
+      const glowT =
+        evState === 0 ? 0 : evState === 1 ? 1.5 + Math.sin(e * 6.67) : evState === 2 ? 1.2 + 0.6 * Math.sin(e * 3.1) : 0.9;
+      evMat.current.emissiveIntensity = THREE.MathUtils.damp(evMat.current.emissiveIntensity, glowT, 6, dt);
+    }
+    // Charge progress bar on the screen.
+    const prog = L.evProgress;
+    if (evBar.current !== null) {
+      evBar.current.visible = L.bodaVisible && prog > 0.005;
+      evBar.current.scale.set(Math.max(0.001, 0.34 * prog), 0.06, 0.01);
+      evBar.current.position.set(-0.17 + 0.17 * prog, 1.32, 8.285);
+    }
+    if (evBarMat.current !== null) {
+      evBarMat.current.color.lerp(EV_STATE_COL, 1 - Math.exp(-6 * dt));
+      evBarMat.current.emissive.copy(evBarMat.current.color);
+    }
+    // Sagging charge cable, connected only while parked.
+    const connected = L.bodaVisible && parked;
+    cable.line.visible = connected;
+    if (connected) {
+      const attr = cable.geo.attributes.position as THREE.BufferAttribute;
+      const ax = POST_TOP[0];
+      const ay = POST_TOP[1];
+      const az = POST_TOP[2];
+      const bx = bp.x - 0.2;
+      const by = bodaY + 0.9;
+      const bz = bp.z;
+      const mx = (ax + bx) / 2;
+      const my = (ay + by) / 2 - 0.35;
+      const mz = (az + bz) / 2;
+      for (let i = 0; i < CABLE_PTS; i += 1) {
+        const t = i / (CABLE_PTS - 1);
+        const u = 1 - t;
+        attr.setXYZ(
+          i,
+          u * u * ax + 2 * u * t * mx + t * t * bx,
+          u * u * ay + 2 * u * t * my + t * t * by,
+          u * u * az + 2 * u * t * mz + t * t * bz,
+        );
+      }
+      attr.needsUpdate = true;
+    }
+    cable.mat.color.lerp(EV_STATE_COL, 1 - Math.exp(-6 * dt));
   });
 
   return (
@@ -765,7 +869,18 @@ const Dynamics = memo(function Dynamics() {
           toneMapped={false}
         />
       </mesh>
-      <group ref={boda} position={[1.8, 0, 8.3]} visible={false}>
+      <mesh name="EV_Progress" ref={evBar} position={[-0.17, 1.32, 8.285]} visible={false}>
+        <boxGeometry args={[1, 1, 1]} />
+        <meshStandardMaterial
+          ref={evBarMat}
+          color={0x00e5ff}
+          emissive={0x00e5ff}
+          emissiveIntensity={1.2}
+          toneMapped={false}
+        />
+      </mesh>
+      <primitive object={cable.line} />
+      <group ref={boda} position={[BODA_STAGE[0], 0, BODA_STAGE[1]]} visible={false}>
         <mesh position={[0, 0.75, 0]} castShadow>
           <boxGeometry args={BODA_BODY_ARGS} />
           <meshStandardMaterial color={0xe53935} roughness={0.5} />

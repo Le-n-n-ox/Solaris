@@ -145,6 +145,12 @@ export class SimEngine {
     this.evReqW = 0;
   }
 
+  /** Charge progress of the active (or just finished) session, 0..1, for the 3D charger screen. */
+  get evProgress(): number {
+    if (this.evTargetWh <= 0) return 0;
+    return Math.max(0, Math.min(1, this.evDoneWh / this.evTargetWh));
+  }
+
   private raise(id: string, level: AlertItem["level"], message: string): void {
     if (this.activeAlerts.has(id)) return;
     this.activeAlerts.add(id);

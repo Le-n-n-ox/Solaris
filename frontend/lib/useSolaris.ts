@@ -34,6 +34,8 @@ export interface SceneLiveState {
   ev: number;
   /** Requested EV power (for charger screen states: charging/throttled/waiting). */
   evReq: number;
+  /** EV session charge progress 0..1 for the 3D charger screen. */
+  evProgress: number;
   /** Signed battery power: dischargeW - batteryCharge. */
   battNet: number;
   cloud: boolean;
@@ -55,6 +57,7 @@ export const sceneLive: SceneLiveState = {
   shops: 0,
   ev: 0,
   evReq: 0,
+  evProgress: 0,
   battNet: 0,
   cloud: false,
   spike: false,
@@ -359,6 +362,14 @@ export function useSolaris(): UseSolaris {
       const merged = mergedRef.current ?? toDisplay(engine.tick(0));
       mergedRef.current = merged;
       writeSceneLive(merged);
+      // Charger-screen progress comes from the authoritative side (backend session or local engine).
+      const b = backendRef.current;
+      if (merged.backendMode === "live" && b) {
+        const sess = b.data.ev.session_wh;
+        sceneLive.evProgress = sess > 0 ? Math.max(0, Math.min(1, b.data.ev.delivered_wh / sess)) : 0;
+      } else {
+        sceneLive.evProgress = engine.evProgress;
+      }
       if (now - lastPush > 250) {
         lastPush = now;
         setSnap(merged);
