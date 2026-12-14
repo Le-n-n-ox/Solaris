@@ -104,21 +104,26 @@ close it: the dashboard falls back to `Offline simulation` silently.
 1. **NVIDIA model DEGRADED (biggest watch item).** The key is valid and the
    exact model ID is in the catalog, but every call fails with
    `400: DEGRADED function cannot be invoked` (NVIDIA-side outage, checked
-   twice overnight). Effect: no "✨ AI explanation" block and chat answers use
-   the rule-based fallback — the demo is complete without them. **Morning:**
-   run the 30 s re-check in §1; if `fallback: False`, the AI blocks appear
-   automatically (debounced, cached). I did NOT swap models (`.env`
-   forbids it).
-2. **No browser/server ran in this build session.** The sandbox blocks loopback
-   sockets, so `next dev/start`, `uvicorn` and Playwright could not run here.
-   Everything runnable without loopback is green (above); runtime proof is
-   `npm run verify` in the morning (asserts scenarios, fallback, zero console
-   errors, 9 screenshots). I additionally line-reviewed every component and
-   fixed 8 real bugs found that way (battery flow direction, two clock-format
-   bugs, forecast axis units, solar scale, battery label, zone bars, tooltip).
-3. **Backend API tests** (TestClient) also need loopback: they passed 34/34
-   before my final 4 edits; the edits were re-verified via socket-free checks
-   + optimizer suite. Morning `pytest` re-confirms.
+   three times overnight, last at ~23:00). Effect: no "✨ AI explanation"
+   block and chat answers use the rule-based fallback — the demo is complete
+   without them. **Morning:** run the 30 s re-check in §1; if
+   `fallback: False`, the AI blocks appear automatically (debounced, cached).
+   I did NOT swap models (`.env` forbids it).
+2. **Browser verification: done in-session, 12/12.** The sandbox initially
+   blocked loopback, so servers+browser could not run; after permissions were
+   lifted I ran the full Playwright suite for real: all scenarios, low-battery
+   drill, baseline overlay, Ask chat, offline fallback, phone viewport, zero
+   console/page/network errors. Screenshots in `docs/screenshots/` (also
+   committed). Re-running `npm run verify` in the morning is still cheap
+   insurance. Found this way and fixed: empty Recharts (frozen mount
+   animation — disabled on live charts), a misleading "surplus" headline at
+   dawn (now "battery supporting"), forecast anchored to the live clock,
+   pre-filled 24 h history, header readability on bright sky, phone label
+   crowding. Found earlier by line review: battery flow direction, two
+   clock-format bugs, forecast axis units, solar scale, battery label, zone
+   bars, tooltip text.
+3. **Backend API tests: 34 passed, 1 skipped** (the skip is the live-NVIDIA
+   test, gated on `SOLARIS_LIVE_AI=1`).
 4. **Dholuo voice** is read by the Swahili TTS voice (no Luo voice exists in
    browsers) — same as the prototype.
 

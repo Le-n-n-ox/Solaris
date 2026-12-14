@@ -49,13 +49,25 @@ export function allocate(
     shops = req.shops;
     ev = req.ev;
     charge = soc >= SOC_CEIL ? 0 : R - shops - ev;
+    // "Supply-adequate" is not the same as "solar surplus": at dawn the
+    // battery covers the shortfall, so say so honestly.
+    const genuine = solarW > clinic + homes + shops + ev + 1;
     if (req.ev > 0 && ev >= req.ev) {
-      headline = "Solar surplus — EV charging fully";
-      reason = "Midday surplus covers all zones; extra solar charges the battery.";
+      if (genuine) {
+        headline = "Solar surplus — EV charging fully";
+        reason = "Midday surplus covers all zones; extra solar charges the battery.";
+      } else {
+        headline = "All loads served — battery supporting EV";
+        reason = "Supply covers every zone with battery support; the clinic stays protected.";
+      }
       action = "charge-ev-full";
-    } else {
+    } else if (genuine) {
       headline = "All loads served — surplus to battery";
       reason = "Supply covers every zone; remaining solar charges the battery.";
+      action = "serve-all";
+    } else {
+      headline = "All loads served — battery supporting";
+      reason = "Supply covers every zone with battery support; the clinic stays protected.";
       action = "serve-all";
     }
     if (soc >= SOC_CEIL && charge === 0 && R - shops - ev > 1) {

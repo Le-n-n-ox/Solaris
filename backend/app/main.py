@@ -141,7 +141,8 @@ def energy_history(
 @app.get("/forecast", tags=["Energy"], summary="Demand and solar forecast")
 def forecast(horizon_min: int = Query(default=60, ge=15, le=240)) -> dict[str, Any]:
     steps = max(15, (horizon_min // 15) * 15)
-    return get_forecast(horizon_min=steps)
+    hour = (state.current or {}).get("sim_hour")
+    return get_forecast(horizon_min=steps, start_hour=hour)
 
 
 @app.get("/allocation", tags=["Energy"], summary="Current power allocation")

@@ -152,7 +152,7 @@ export function BaselinePanel({ solaris, baseline, peak }: BaselinePanelProps) {
               tickFormatter={(v: number) => `${v >= 1000 ? `${v / 1000}k` : v}`}
             />
             <Tooltip content={<ChartTip />} />
-            <Line type="monotone" dataKey="solaris" name="Solaris" stroke="#3ddc84" strokeWidth={2} dot={false} />
+            <Line type="monotone" dataKey="solaris" name="Solaris" stroke="#3ddc84" strokeWidth={2} dot={false} isAnimationActive={false} />
             {showBaseline && (
               <Line
                 type="monotone"
@@ -162,6 +162,7 @@ export function BaselinePanel({ solaris, baseline, peak }: BaselinePanelProps) {
                 strokeWidth={2}
                 strokeDasharray="6 3"
                 dot={false}
+                isAnimationActive={false}
               />
             )}
           </LineChart>

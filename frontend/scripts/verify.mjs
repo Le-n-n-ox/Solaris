@@ -48,12 +48,20 @@ async function main() {
     args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--autoplay-policy=no-user-gesture-required"],
   });
   const errors = [];
+  const failedReqs = [];
   try {
     const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
     page.on("console", (m) => {
-      if (m.type() === "error") errors.push(`console: ${m.text().slice(0, 200)}`);
+      // "Failed to load resource" duplicates requestfailed below; skip it there instead.
+      if (m.type() === "error" && !m.text().startsWith("Failed to load resource")) {
+        errors.push(`console: ${m.text().slice(0, 200)}`);
+      }
     });
     page.on("pageerror", (e) => errors.push(`page: ${String(e).slice(0, 200)}`));
+    page.on("requestfailed", (r) => {
+      // Backend aborts during the offline-fallback test are intentional.
+      if (!r.url().includes(":8000")) failedReqs.push(`${r.url().slice(0, 120)} :: ${r.failure()?.errorText}`);
+    });
 
     await page.goto(BASE, { waitUntil: "domcontentloaded", timeout: 60000 });
     await page.getByRole("heading", { name: "Solaris Grid AI" }).first().waitFor({ timeout: 30000 });
@@ -90,9 +98,13 @@ async function main() {
 
     // Low-battery drill: critical loads stay served, EV off.
     await page.getByRole("button", { name: "Low-battery drill: drop SOC to 15%" }).click();
-    await page.waitForTimeout(1500);
-    const lowText = await page.getByText(/Low battery/i).count();
-    lowText > 0 ? pass("low-battery drill updates UI") : fail("low-battery", "no 'Low battery' text");
+    try {
+      // Live backend state arrives on the 3 s poll — wait for it properly.
+      await page.getByText(/Low battery/i).first().waitFor({ timeout: 15000 });
+      pass("low-battery drill updates UI");
+    } catch {
+      fail("low-battery", "no 'Low battery' text within 15 s");
+    }
     await page.screenshot({ path: join(SHOTS, "05-lowbattery.png") });
 
     // Baseline vs Solaris overlay.
@@ -137,20 +149,23 @@ async function main() {
       await page.screenshot({ path: join(SHOTS, "08-offline-fallback.png") });
     }
 
-    // Phone viewport.
+    // Phone viewport (close the desktop page first: two SwiftShader GL
+    // contexts at once can stall headless screenshotting).
+    await page.close();
     const mob = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true });
     await mob.goto(BASE, { waitUntil: "domcontentloaded", timeout: 60000 });
     await mob.getByRole("heading", { name: "Solaris Grid AI" }).first().waitFor({ timeout: 30000 });
     await mob.waitForTimeout(2000);
-    await mob.screenshot({ path: join(SHOTS, "09-phone-390.png") });
+    await mob.screenshot({ path: join(SHOTS, "09-phone-390.png"), timeout: 20000 });
     pass("phone viewport renders");
     await mob.close();
 
+    for (const f of failedReqs) errors.push(`request: ${f}`);
     if (errors.length > 0) {
       fail("console errors", `${errors.length} error(s): ${errors[0]}`);
       errors.slice(0, 10).forEach((e) => console.log(`    ${e}`));
     } else {
-      pass("zero console/page errors");
+      pass("zero console/page/network errors");
     }
   } finally {
     await browser.close();

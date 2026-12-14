@@ -120,7 +120,7 @@ export function ForecastPanel({ forecast, mae, mape, modelName }: ForecastPanelP
               tickFormatter={(v: number) => `${v >= 1000 ? `${v / 1000}k` : v}`}
             />
             <Tooltip content={<ChartTip />} />
-            <Line type="monotone" dataKey="demand" name="Demand" stroke="#3ddc84" strokeWidth={2} dot={false} />
+            <Line type="monotone" dataKey="demand" name="Demand" stroke="#3ddc84" strokeWidth={2} dot={false} isAnimationActive={false} />
             <Line
               type="monotone"
               dataKey="persistDemand"
@@ -129,8 +129,9 @@ export function ForecastPanel({ forecast, mae, mape, modelName }: ForecastPanelP
               strokeWidth={1.5}
               strokeDasharray="5 4"
               dot={false}
+              isAnimationActive={false}
             />
-            <Line type="monotone" dataKey="solar" name="Solar" stroke="#f5b301" strokeWidth={2} dot={false} />
+            <Line type="monotone" dataKey="solar" name="Solar" stroke="#f5b301" strokeWidth={2} dot={false} isAnimationActive={false} />
           </LineChart>
         </ResponsiveContainer>
       </div>

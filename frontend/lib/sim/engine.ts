@@ -60,6 +60,32 @@ export class SimEngine {
   history: { t: number; solar: number; load: number }[] = [];
   private histMin = -1;
 
+  constructor() {
+    this.seedHistory();
+  }
+
+  /**
+   * Pre-fill the 24 h chart with a representative simulated yesterday ending
+   * at the current clock, so the chart is meaningful from the first second.
+   * Same profiles and optimizer as live mode; EV sessions at 09:00 and 17:30.
+   */
+  private seedHistory(): void {
+    for (let back = 1435; back >= 0; back -= 5) {
+      const h = (((this.timeHrs - back / 60) % 24) + 24) % 24;
+      const session = (h >= 9 && h < 11) || (h >= 17.5 && h < 19.5);
+      const solar = solarProfile(h, false);
+      const req: ZoneRequest = {
+        clinic: CLINIC_W,
+        homes: homesProfile(h),
+        shops: shopsProfile(h, false),
+        ev: session ? EV_REQ_W : 0,
+      };
+      const r = allocate(solar, 60, req, peakForecastWithin60Min(h));
+      this.history.push({ t: h, solar, load: r.clinic + r.homes + r.shops + r.ev });
+    }
+    this.histMin = Math.floor(this.timeHrs * 60);
+  }
+
   /** Cumulative counters (Wh) for the operator view / Ask Solaris grounding. */
   totals = { servedWh: 0, solarUsedWh: 0, curtailedWh: 0, unservedCriticalWh: 0 };
 

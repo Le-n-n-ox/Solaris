@@ -45,6 +45,11 @@ export default function DashboardPage(): React.JSX.Element {
 
       {!s.chromeHidden && (
         <div className="relative lg:pointer-events-none lg:absolute lg:inset-0">
+          {/* Top scrim: keeps header readable against a bright midday sky. */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 hidden h-32 bg-gradient-to-b from-black/70 via-black/35 to-transparent lg:block"
+          />
           {/* Header */}
           <header className="flex flex-wrap items-center gap-2 px-3 pt-3 lg:absolute lg:inset-x-0 lg:top-0 lg:flex-nowrap lg:px-5 lg:pt-4">
             <div className="pointer-events-auto flex items-center gap-2.5">
@@ -124,7 +129,14 @@ export default function DashboardPage(): React.JSX.Element {
                 status={s.snap.evStatus}
                 powerW={s.snap.alloc.ev}
                 solarSharePct={s.snap.evSolarShare}
-                etaMin={Number.isFinite(s.snap.evEtaMin) ? s.snap.evEtaMin : null}
+                etaMin={
+                  (s.snap.evStatus === "charging" ||
+                    s.snap.evStatus === "throttled" ||
+                    s.snap.evStatus === "delayed") &&
+                  Number.isFinite(s.snap.evEtaMin)
+                    ? s.snap.evEtaMin
+                    : null
+                }
                 sessionKwh={s.snap.sessionKwh}
               />
               <ForecastPanel forecast={s.forecast} mae={s.forecastMae} mape={s.forecastMape} modelName={s.forecastModel} />

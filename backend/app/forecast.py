@@ -207,16 +207,22 @@ def predict_next(
     rows: list[dict[str, float]],
     horizon_min: int = 60,
     step_min: int = STEP_MIN,
+    start_hour: float | None = None,
 ) -> list[dict[str, float]]:
-    """Recursive demand forecast; solar comes from the analytic profile."""
+    """Recursive demand forecast; solar comes from the analytic profile.
+
+    When start_hour is given (the live sim clock), the horizon is anchored
+    to the coming hour instead of the end of the training history.
+    """
     demand_ext = [r["demand_w"] for r in rows]
     last = rows[-1]
     points: list[dict[str, float]] = []
     weights: list[float] = bundle["weights"]
     rf = bundle.get("rf")
     persist = demand_ext[-1]
+    anchor_min = last["t_min"] if start_hour is None else float(start_hour) * 60.0
     for k in range(1, horizon_min // step_min + 1):
-        t_min = last["t_min"] + k * step_min
+        t_min = anchor_min + k * step_min
         hour = (t_min / 60.0) % 24
         daytype = last["daytype"]
 
@@ -246,7 +252,7 @@ def predict_next(
     return points
 
 
-def get_forecast(horizon_min: int = 60) -> dict[str, Any]:
+def get_forecast(horizon_min: int = 60, start_hour: float | None = None) -> dict[str, Any]:
     """Train once (cached) and return the forecast payload for the API."""
     global _model_cache
     if _model_cache is None:
@@ -255,7 +261,7 @@ def get_forecast(horizon_min: int = 60) -> dict[str, Any]:
         bundle["rows"] = rows
         _model_cache = bundle
     bundle = _model_cache
-    points = predict_next(bundle, bundle["rows"], horizon_min=horizon_min)
+    points = predict_next(bundle, bundle["rows"], horizon_min=horizon_min, start_hour=start_hour)
     m = bundle["metrics"]
     return {
         "model": bundle["model"],

@@ -169,8 +169,8 @@ export function LiveEnergy({ solarW, soc, alloc, req, history }: LiveEnergyProps
                 tickFormatter={(v: number) => `${v >= 1000 ? `${v / 1000}k` : v}`}
               />
               <Tooltip content={<ChartTip />} />
-              <Line type="monotone" dataKey="solar" name="Solar" stroke="#f5b301" strokeWidth={2} dot={false} />
-              <Line type="monotone" dataKey="load" name="Load" stroke="#35d3ff" strokeWidth={2} dot={false} />
+              <Line type="monotone" dataKey="solar" name="Solar" stroke="#f5b301" strokeWidth={2} dot={false} isAnimationActive={false} />
+              <Line type="monotone" dataKey="load" name="Load" stroke="#35d3ff" strokeWidth={2} dot={false} isAnimationActive={false} />
             </LineChart>
           </ResponsiveContainer>
         </div>

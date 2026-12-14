@@ -56,6 +56,13 @@ body {
   animation: pulse-glow 1.6s ease-in-out infinite;
 }
 
+/* 3D labels crowd a phone screen — hide them there (panels carry the info). */
+@media (max-width: 640px) {
+  .scene-tag {
+    display: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .live-dot {
     animation: none;

@@ -67,7 +67,7 @@ export function ZonesPanel({ req, alloc }: ZonesPanelProps) {
                   P{z.priority}
                 </span>
               </div>
-              <div className="font-display text-xl font-semibold text-[#eef2f6] tabular-nums">
+              <div className="font-display text-xl font-semibold whitespace-nowrap text-[#eef2f6] tabular-nums">
                 {Math.round(served).toLocaleString()}
                 <span className="text-sm font-normal text-[#9aa7b4]">
                   {' '}

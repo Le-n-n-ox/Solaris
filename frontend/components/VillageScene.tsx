@@ -145,6 +145,7 @@ function Tag({ position, text }: { position: [number, number, number]; text: str
   return (
     <Html position={position} center zIndexRange={[20, 0]}>
       <div
+        className="scene-tag"
         style={{
           background: 'rgba(0,0,0,0.65)',
           color: '#fff',

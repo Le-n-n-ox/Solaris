@@ -94,11 +94,20 @@ def allocate(
         action = "charge-ev-full" if ev_req > 0 and ev >= ev_req else "serve-all"
         if soc >= SOC_CEIL and (r - shops - ev) > 1:
             action = "curtail"
-        headline = "All loads served — charging battery"
-        reason = (
-            f"Supply {s:.0f} W covers total demand {clinic + homes + shops + ev:.0f} W; "
-            f"surplus {charge:.0f} W charges the battery."
-        )
+        served_now = clinic + homes + shops + ev
+        genuine = solar_w > served_now + 1
+        if genuine:
+            headline = "All loads served — charging battery"
+            reason = (
+                f"Supply {s:.0f} W covers total demand {served_now:.0f} W; "
+                f"surplus {charge:.0f} W charges the battery."
+            )
+        else:
+            headline = "All loads served — battery supporting"
+            reason = (
+                f"Supply {s:.0f} W covers total demand {served_now:.0f} W "
+                "with battery support; the clinic stays protected."
+            )
         if soc >= SOC_CEIL:
             reason = (
                 f"Supply {s:.0f} W covers total demand; the battery is full "
