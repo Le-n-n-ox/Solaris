@@ -137,7 +137,8 @@ def test_ai_explain_monkeypatched(client, monkeypatch):
 def test_ai_chat_monkeypatched(client, monkeypatch):
     import app.ai as ai
 
-    monkeypatch.setattr(ai, "chat", lambda messages, context=None: "simulated reply")
+    monkeypatch.setattr(ai, "chat_with_model",
+                        lambda messages, context=None: ("simulated reply", "test/model"))
     r = client.post("/ai/chat", json={
         "messages": [{"role": "user", "content": "Why did the EV stop?"}]})
     assert r.status_code == 200
@@ -161,3 +162,26 @@ def test_ai_explain_live(client):
     body = r.json()
     for key in ("headline", "reason", "action", "impact", "language"):
         assert body[key], key
+    # Fallback chain: a live answer must name the model that produced it.
+    assert body.get("fallback") is False, body
+    assert body.get("model"), body
+
+
+@pytest.mark.live
+@pytest.mark.skipif(not LIVE_AI, reason="live NVIDIA test skipped by default")
+def test_ai_fallback_chain_live(client, monkeypatch):
+    """With a bogus primary, the chain must still answer via a fallback model."""
+    import app.ai as ai
+
+    ai._last_good_model = None
+    monkeypatch.setenv("NVIDIA_MODEL_ID", "nvidia/does-not-exist-xyz")
+    monkeypatch.delenv("NVIDIA_FALLBACK_MODEL_IDS", raising=False)
+    try:
+        r = client.post("/ai/explain", json={"language": "en"})
+    finally:
+        ai._last_good_model = None
+    assert r.status_code == 200
+    body = r.json()
+    assert body.get("fallback") is False, body
+    assert body.get("model") not in (None, "", "nvidia/does-not-exist-xyz"), body
+    assert "think>" not in (body.get("reason") or ""), body

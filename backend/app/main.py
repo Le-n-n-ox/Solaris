@@ -201,11 +201,16 @@ def ai_explain(body: ExplainIn) -> dict[str, Any]:
 
 
 @app.post("/ai/chat", tags=["AI"], summary="Ask Solaris operator chat")
-def ai_chat(body: ChatIn) -> dict[str, str]:
+def ai_chat(body: ChatIn) -> dict[str, Any]:
     cur = state.current or state.tick()
     context = body.context or {
         "current": cur,
         "decisions": list(state.decision_log)[-10:],
     }
     messages = [m.model_dump() for m in body.messages]
-    return {"reply": ai_mod.chat(messages, context), "mode": "simulation"}
+    reply, model = ai_mod.chat_with_model(messages, context)
+    out: dict[str, Any] = {"reply": reply, "mode": "simulation",
+                           "fallback": model is None}
+    if model is not None:
+        out["model"] = model
+    return out

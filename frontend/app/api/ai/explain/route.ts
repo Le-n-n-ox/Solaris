@@ -1,6 +1,6 @@
 /** POST /api/ai/explain — Next.js mirror of the FastAPI AI explainer. */
 import { NextResponse } from "next/server";
-import { nvidiaChat } from "@/lib/server/nvidia";
+import { nvidiaChatWithModel } from "@/lib/server/nvidia";
 
 interface ExplainBody {
   timeHrs: number;
@@ -39,7 +39,7 @@ export async function POST(req: Request): Promise<NextResponse> {
   }
   const lang = body.language && body.language in LANG_NAME ? body.language : "en";
 
-  const content = await nvidiaChat(
+  const result = await nvidiaChatWithModel(
     [
       {
         role: "system",
@@ -50,12 +50,12 @@ export async function POST(req: Request): Promise<NextResponse> {
         content: `Time ${body.timeHrs.toFixed(2)}h, solar ${Math.round(body.solarW)} W, battery ${body.soc.toFixed(0)}%. Requests W: clinic ${body.req.clinic}, homes ${body.req.homes}, shops ${body.req.shops}, EV ${body.req.ev}. Served W: clinic ${body.alloc.clinic}, homes ${body.alloc.homes}, shops ${body.alloc.shops}, EV ${body.alloc.ev}, battery charge ${body.alloc.batteryCharge}. Rule decision: ${body.headline} — ${body.reason} (action ${body.action}).`,
       },
     ],
-    { timeoutMs: 9000, maxTokens: 300, temperature: 0.3, json: true },
+    { timeoutMs: 20000, maxTokens: 1500, temperature: 0.3, json: true },
   );
 
-  if (!content) return NextResponse.json(fallback(body));
+  if (!result) return NextResponse.json(fallback(body));
   try {
-    const p = JSON.parse(content) as Record<string, unknown>;
+    const p = JSON.parse(result.content) as Record<string, unknown>;
     if (typeof p.headline !== "string" || typeof p.reason !== "string" || !p.headline || !p.reason) {
       return NextResponse.json(fallback(body));
     }
@@ -66,6 +66,7 @@ export async function POST(req: Request): Promise<NextResponse> {
       impact: typeof p.impact === "string" ? p.impact : "",
       language: lang,
       fallback: false,
+      model: result.model,
     });
   } catch {
     return NextResponse.json(fallback(body));

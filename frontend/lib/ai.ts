@@ -9,6 +9,15 @@ export interface AiExplanation {
   language: Lang;
   /** True when the text came from the rule-based fallback, not the model. */
   fallback: boolean;
+  /** Full model id that answered, e.g. "nvidia/nemotron-3.5-super-vl-120b-a12b". Absent on fallback. */
+  model?: string | null;
+}
+
+/** Short display label, e.g. "nvidia/nemotron-3.5-super-vl-120b-a12b" -> "nemotron-3.5-super". */
+export function shortModelName(modelId: string): string {
+  const name = modelId.split("/").pop() ?? modelId;
+  const parts = name.split("-");
+  return parts.length > 3 ? parts.slice(0, 3).join("-") : name;
 }
 
 export interface ExplainInput {
@@ -46,6 +55,7 @@ export async function fetchExplanation(input: ExplainInput): Promise<AiExplanati
       impact: string;
       language: string;
       fallback?: boolean;
+      model?: string | null;
     }>(
       `${FASTAPI}/ai/explain`,
       {
@@ -67,7 +77,7 @@ export async function fetchExplanation(input: ExplainInput): Promise<AiExplanati
           },
         },
       },
-      8000,
+      90000,
     );
     if (typeof r.headline !== "string" || typeof r.reason !== "string") return null;
     return {
@@ -77,10 +87,11 @@ export async function fetchExplanation(input: ExplainInput): Promise<AiExplanati
       impact: typeof r.impact === "string" ? r.impact : "",
       language: input.language,
       fallback: r.fallback === true,
+      model: typeof r.model === "string" ? r.model : null,
     };
   } catch {
     try {
-      return await postJson<AiExplanation>("/api/ai/explain", input, 10000);
+      return await postJson<AiExplanation>("/api/ai/explain", input, 90000);
     } catch {
       return null;
     }

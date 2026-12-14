@@ -1,9 +1,10 @@
 'use client';
 
 import { ChevronRight, History, Sparkles } from 'lucide-react';
+import { shortModelName } from '@/lib/ai';
 import type { DecisionEntry } from './types';
 
-type AiSummary = { headline: string; reason: string };
+type AiSummary = { headline: string; reason: string; model?: string | null };
 
 type DecisionPanelProps = {
   latest: DecisionEntry | null;
@@ -69,6 +70,11 @@ export function DecisionPanel({ latest, history, ai }: DecisionPanelProps) {
         >
           <div className="font-body flex items-center gap-1.5 text-[11px] font-semibold tracking-widest text-[#35d3ff] uppercase">
             <Sparkles size={13} aria-hidden /> AI explanation
+            {ai.model ? (
+              <span className="ml-auto font-normal normal-case tracking-normal text-[#9aa7b4]">
+                AI · {shortModelName(ai.model)}
+              </span>
+            ) : null}
           </div>
           <div className="font-display mt-1 text-base font-semibold text-[#eef2f6]">{ai.headline}</div>
           <div className="font-body mt-1 text-sm text-[#eef2f6]">{ai.reason}</div>

@@ -1,6 +1,6 @@
 /** POST /api/ai/chat — Next.js mirror of the "Ask Solaris" operator chat. */
 import { NextResponse } from "next/server";
-import { nvidiaChat } from "@/lib/server/nvidia";
+import { nvidiaChatWithModel } from "@/lib/server/nvidia";
 
 interface ChatBody {
   question: string;
@@ -49,7 +49,7 @@ export async function POST(req: Request): Promise<NextResponse> {
     .slice(-8)
     .map((m) => ({ role: m.role as "user" | "assistant", content: m.content.slice(0, 1000) }));
 
-  const content = await nvidiaChat(
+  const result = await nvidiaChatWithModel(
     [
       {
         role: "system",
@@ -58,11 +58,11 @@ export async function POST(req: Request): Promise<NextResponse> {
       ...history,
       { role: "user" as const, content: `Live state: ${stateLine}\n\nOperator question: ${body.question.slice(0, 500)}` },
     ],
-    { timeoutMs: 20000, maxTokens: 400, temperature: 0.4 },
+    { timeoutMs: 20000, maxTokens: 1500, temperature: 0.4 },
   );
 
-  if (!content) {
+  if (!result) {
     return NextResponse.json({ answer: FALLBACK_ANSWER[lang] + stateLine, fallback: true });
   }
-  return NextResponse.json({ answer: content, fallback: false });
+  return NextResponse.json({ answer: result.content, fallback: false, model: result.model });
 }

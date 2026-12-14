@@ -5,12 +5,18 @@ root .env with python-dotenv. API keys are never printed, logged or returned.
 Every AI call has a rule-based fallback: on ANY failure (network, invalid
 response, content=None, schema mismatch) the caller gets template text, never
 an error.
+
+Model selection is a fallback chain: NVIDIA_MODEL_ID first, then the optional
+comma-separated NVIDIA_FALLBACK_MODEL_IDS env var (or a built-in default
+list), trying each model in turn. The last model that succeeded is remembered
+in-memory and tried first on the next call.
 """
 
 from __future__ import annotations
 
 import json
 import os
+import re
 from pathlib import Path
 from typing import Any
 
@@ -21,6 +27,22 @@ ROOT_ENV = Path(__file__).resolve().parents[2] / ".env"
 load_dotenv(ROOT_ENV)
 
 LANGS = ("en", "sw", "luo")
+
+# Default fallback chain (verified working 2026-12-14; fastest first).
+DEFAULT_FALLBACK_MODEL_IDS: tuple[str, ...] = (
+    "nvidia/nemotron-3.5-super-vl-120b-a12b",
+    "nvidia/nemotron-3-ultra-550b-a55b",
+    "nvidia/nemotron-3.5-lightning-30b-a3b",
+)
+
+COMPLETION_TIMEOUT_S = 20.0
+EXPLAIN_MAX_TOKENS = 1500
+CHAT_MAX_TOKENS = 1500
+
+_THINK_RE = re.compile(r"<think>.*?</think>", re.DOTALL | re.IGNORECASE)
+
+# Last model id that returned usable content; tried first next time.
+_last_good_model: str | None = None
 
 
 class Explanation(BaseModel):
@@ -37,8 +59,85 @@ def _client():  # lazy so importing this module never needs a key
     return OpenAI(
         base_url=os.environ.get("NVIDIA_BASE_URL"),
         api_key=os.environ.get("NVIDIA_API_KEY"),
-        timeout=15.0,
+        timeout=COMPLETION_TIMEOUT_S,
     )
+
+
+def _model_chain() -> list[str]:
+    """Ordered candidate model ids: primary, then env list or defaults."""
+    chain: list[str] = []
+    primary = (os.environ.get("NVIDIA_MODEL_ID") or "").strip()
+    if primary:
+        chain.append(primary)
+    raw = (os.environ.get("NVIDIA_FALLBACK_MODEL_IDS") or "").strip()
+    fallbacks = [m.strip() for m in raw.split(",") if m.strip()] if raw else list(DEFAULT_FALLBACK_MODEL_IDS)
+    chain.extend(fallbacks)
+    # Dedupe, preserving order.
+    seen: set[str] = set()
+    out: list[str] = []
+    for m in chain:
+        if m not in seen:
+            seen.add(m)
+            out.append(m)
+    # Prefer the last model that worked.
+    global _last_good_model
+    if _last_good_model in out:
+        out.remove(_last_good_model)
+        out.insert(0, _last_good_model)
+    return out
+
+
+def strip_think(text: str) -> str:
+    """Remove <think>...</think> reasoning blocks from completion content."""
+    return _THINK_RE.sub("", text).strip()
+
+
+def short_model_name(model_id: str) -> str:
+    """Human-friendly label, e.g. 'nvidia/nemotron-3.5-super-vl-120b-a12b' -> 'nemotron-3.5-super'."""
+    name = model_id.split("/")[-1]
+    parts = name.split("-")
+    return "-".join(parts[:3]) if len(parts) > 3 else name
+
+
+def _complete(
+    messages: list[dict[str, str]],
+    *,
+    temperature: float,
+    max_tokens: int,
+    json_object: bool = False,
+) -> tuple[str, str]:
+    """Run the fallback chain; return (cleaned content, winning model id).
+
+    Raises RuntimeError when every model fails.
+    """
+    global _last_good_model
+    chain = _model_chain()
+    if not chain:
+        raise RuntimeError("no NVIDIA models configured")
+    client = _client()
+    kwargs: dict[str, Any] = {
+        "temperature": temperature,
+        "max_tokens": max_tokens,
+        "messages": messages,
+        # Live-tested 2026-12-14: ~3-5x faster on nemotron-3.5, valid JSON kept.
+        "extra_body": {"chat_template_kwargs": {"enable_thinking": False}},
+    }
+    if json_object:
+        kwargs["response_format"] = {"type": "json_object"}
+    for model in chain:
+        try:
+            resp = client.chat.completions.create(model=model, **kwargs)
+            content = resp.choices[0].message.content
+            if not content or not str(content).strip():
+                continue  # empty/None content counts as failure
+            cleaned = strip_think(str(content))
+            if not cleaned:
+                continue
+            _last_good_model = model
+            return cleaned, model
+        except Exception:
+            continue
+    raise RuntimeError("all NVIDIA models failed")
 
 
 def _lang(state: dict[str, Any]) -> str:
@@ -74,9 +173,6 @@ def explain(state: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(state, dict):
         state = {}
     try:
-        model = os.environ.get("NVIDIA_MODEL_ID")
-        if not model:
-            raise RuntimeError("NVIDIA_MODEL_ID not configured")
         lang = _lang(state)
         alloc = state.get("allocation", {})
         compact = json.dumps({
@@ -89,12 +185,8 @@ def explain(state: dict[str, Any]) -> dict[str, Any]:
             "ev": state.get("ev"),
             "peak_soon": state.get("peak_soon"),
         }, default=str)[:2000]
-        resp = _client().chat.completions.create(
-            model=model,
-            temperature=0.2,
-            max_tokens=400,
-            response_format={"type": "json_object"},
-            messages=[
+        content, model = _complete(
+            [
                 {"role": "system", "content": (
                     "You explain Solaris Grid AI simulation decisions for a village "
                     "mini-grid demo. Reply with JSON only: "
@@ -106,34 +198,32 @@ def explain(state: dict[str, Any]) -> dict[str, Any]:
                 {"role": "user", "content": (
                     f"Explain this simulated grid state in language '{lang}': {compact}")},
             ],
+            temperature=0.2,
+            max_tokens=EXPLAIN_MAX_TOKENS,
+            json_object=True,
         )
-        content = resp.choices[0].message.content
-        if not content:
-            raise ValueError("empty completion content")
         data = json.loads(content)
         data["language"] = lang
         out = Explanation(**data).model_dump()
         out["fallback"] = False
+        out["model"] = model
         return out
     except (ValidationError, ValueError, KeyError, TypeError, AttributeError,
             RuntimeError, Exception):
         return _fallback(state)
 
 
-def chat(messages: list[dict[str, str]], context: dict[str, Any] | None = None) -> str:
-    """Grounded operator chat over the live simulation state."""
+def chat_with_model(
+    messages: list[dict[str, str]],
+    context: dict[str, Any] | None = None,
+) -> tuple[str, str | None]:
+    """Grounded operator chat; returns (reply, model id or None on fallback)."""
     try:
-        model = os.environ.get("NVIDIA_MODEL_ID")
-        if not model:
-            raise RuntimeError("NVIDIA_MODEL_ID not configured")
         summary = json.dumps(context or {}, default=str)[:2500]
         convo = [{"role": m.get("role", "user"), "content": m.get("content", "")}
                  for m in messages[-12:]]
-        resp = _client().chat.completions.create(
-            model=model,
-            temperature=0.4,
-            max_tokens=500,
-            messages=[
+        content, model = _complete(
+            [
                 {"role": "system", "content": (
                     "You are the 'Ask Solaris' operator assistant for a simulated "
                     "solar mini-grid demo (clinic, homes, shops, e-boda EV charging, "
@@ -146,11 +236,10 @@ def chat(messages: list[dict[str, str]], context: dict[str, Any] | None = None) 
                     f"Live simulation state: {summary}")},
                 *convo,
             ],
+            temperature=0.4,
+            max_tokens=CHAT_MAX_TOKENS,
         )
-        content = resp.choices[0].message.content
-        if not content:
-            raise ValueError("empty completion content")
-        return content
+        return content, model
     except Exception:
         headline = ""
         if isinstance(context, dict):
@@ -159,4 +248,10 @@ def chat(messages: list[dict[str, str]], context: dict[str, Any] | None = None) 
         tail = f" Current status: {headline}." if headline else ""
         return ("Solaris is running as a simulation demo and the AI service is "
                 f"unreachable, so here is the rule-based status instead.{tail} "
-                "All figures shown are simulation outputs, not field measurements.")
+                "All figures shown are simulation outputs, not field measurements."), None
+
+
+def chat(messages: list[dict[str, str]], context: dict[str, Any] | None = None) -> str:
+    """Grounded operator chat over the live simulation state."""
+    reply, _ = chat_with_model(messages, context)
+    return reply
