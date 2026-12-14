@@ -23,7 +23,7 @@ export function DecisionPanel({ latest, history, ai }: DecisionPanelProps) {
     <section
       className="rounded-2xl p-4 sm:p-5"
       style={{
-        background: 'rgba(13,18,25,0.78)',
+        background: 'rgba(13,18,25,0.62)',
         border: '1px solid rgba(255,255,255,0.08)',
         backdropFilter: 'blur(12px)',
       }}
@@ -68,10 +68,10 @@ export function DecisionPanel({ latest, history, ai }: DecisionPanelProps) {
           className="mt-3 rounded-xl p-4"
           style={{ background: 'rgba(53,211,255,0.06)', border: '1px solid rgba(53,211,255,0.25)' }}
         >
-          <div className="font-body flex items-center gap-1.5 text-[11px] font-semibold tracking-widest text-[#35d3ff] uppercase">
+          <div className="font-body flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] font-semibold tracking-widest text-[#35d3ff] uppercase">
             <Sparkles size={13} aria-hidden /> AI explanation
             {ai.model ? (
-              <span className="ml-auto font-normal normal-case tracking-normal text-[#9aa7b4]">
+              <span className="ml-auto font-normal normal-case tracking-normal whitespace-nowrap text-[#9aa7b4]">
                 AI · {shortModelName(ai.model)}
               </span>
             ) : null}

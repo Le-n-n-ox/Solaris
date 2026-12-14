@@ -6,6 +6,7 @@ import {
   CloudSun,
   Gauge,
   Languages,
+  Pause,
   Play,
   PlugZap,
   RotateCw,
@@ -30,6 +31,8 @@ type ScenarioBarProps = {
   onVoice: (v: boolean) => void;
   lang: Lang;
   onLang: () => void;
+  paused: boolean;
+  onPause: () => void;
 };
 
 const LANG_LABEL: Record<Lang, string> = { en: 'EN', sw: 'SW', luo: 'LUO' };
@@ -42,9 +45,22 @@ type BtnProps = {
   activeColor?: string;
   children: ReactNode;
   label: string;
+  /** Visible keyboard-shortcut chip (titles stay byte-identical for verify.mjs). */
+  kbd?: string;
 };
 
-function Btn({ onClick, title, active, activeColor, children, label }: BtnProps) {
+function Kbd({ k }: { k: string }) {
+  return (
+    <kbd
+      className="font-body hidden rounded border border-[rgba(255,255,255,0.14)] bg-white/5 px-1 text-[10px] leading-4 text-[#9aa7b4] md:inline-block"
+      aria-hidden
+    >
+      {k}
+    </kbd>
+  );
+}
+
+function Btn({ onClick, title, active, activeColor, children, label, kbd }: BtnProps) {
   const color = active === true ? (activeColor ?? '#f5b301') : '#eef2f6';
   return (
     <button
@@ -62,6 +78,7 @@ function Btn({ onClick, title, active, activeColor, children, label }: BtnProps)
     >
       {children}
       <span className="hidden sm:inline">{label}</span>
+      {kbd !== undefined && <Kbd k={kbd} />}
     </button>
   );
 }
@@ -79,6 +96,8 @@ export function ScenarioBar({
   onVoice,
   lang,
   onLang,
+  paused,
+  onPause,
 }: ScenarioBarProps) {
   return (
     <div
@@ -91,14 +110,24 @@ export function ScenarioBar({
       role="toolbar"
       aria-label="Demo controls"
     >
-      <Btn onClick={() => onScenario('cloud')} title="Simulate cloud cover" label="Cloud">
+      <Btn onClick={() => onScenario('cloud')} title="Simulate cloud cover" label="Cloud" kbd="1">
         <CloudSun size={15} aria-hidden />
       </Btn>
-      <Btn onClick={() => onScenario('spike')} title="Simulate demand spike" label="Spike">
+      <Btn onClick={() => onScenario('spike')} title="Simulate demand spike" label="Spike" kbd="2">
         <Zap size={15} aria-hidden />
       </Btn>
-      <Btn onClick={() => onScenario('ev')} title="E-boda arrives to charge" label="E-boda">
+      <Btn onClick={() => onScenario('ev')} title="E-boda arrives to charge" label="E-boda" kbd="3">
         <PlugZap size={15} aria-hidden />
+      </Btn>
+      <Btn
+        onClick={onPause}
+        title={paused ? 'Resume simulation (Space)' : 'Pause simulation (Space)'}
+        label={paused ? 'Resume' : 'Pause'}
+        kbd="␣"
+        active={paused}
+        activeColor="#f5b301"
+      >
+        {paused ? <Play size={15} aria-hidden /> : <Pause size={15} aria-hidden />}
       </Btn>
 
       <span className="mx-1 hidden h-6 w-px bg-[rgba(255,255,255,0.10)] sm:inline-block" aria-hidden />
@@ -136,7 +165,7 @@ export function ScenarioBar({
       >
         {voice ? <Volume2 size={15} aria-hidden /> : <VolumeX size={15} aria-hidden />}
       </Btn>
-      <Btn onClick={onLang} title={`Narration language: ${LANG_NAME[lang]} — click to change`} label={LANG_LABEL[lang]}>
+      <Btn onClick={onLang} title={`Narration language: ${LANG_NAME[lang]} — click to change`} label={LANG_LABEL[lang]} kbd="L">
         <Languages size={15} aria-hidden />
       </Btn>
     </div>

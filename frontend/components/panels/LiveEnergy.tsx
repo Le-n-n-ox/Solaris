@@ -20,6 +20,8 @@ type LiveEnergyProps = {
   alloc: Allocation;
   req: ZoneRequest;
   history: HistoryPoint[];
+  /** Click-to-focus highlight from the 3D scene. */
+  highlight?: 'battery' | 'solar' | null;
 };
 
 type TipEntry = { name?: string; value?: number | string; color?: string };
@@ -78,7 +80,9 @@ function share(served: number, requested: number): number {
   return (served / requested) * 100;
 }
 
-export function LiveEnergy({ solarW, soc, alloc, req, history }: LiveEnergyProps) {
+export function LiveEnergy({ solarW, soc, alloc, req, history, highlight }: LiveEnergyProps) {
+  const hotSolar = highlight === 'solar';
+  const hotBatt = highlight === 'battery';
   const zones = [
     { key: 'clinic', label: 'Clinic', served: alloc.clinic, requested: req.clinic, color: '#ff5d5d' },
     { key: 'homes', label: 'Homes', served: alloc.homes, requested: req.homes, color: '#3ddc84' },
@@ -92,7 +96,7 @@ export function LiveEnergy({ solarW, soc, alloc, req, history }: LiveEnergyProps
     <section
       className="rounded-2xl p-4 sm:p-5"
       style={{
-        background: 'rgba(13,18,25,0.78)',
+        background: 'rgba(13,18,25,0.62)',
         border: '1px solid rgba(255,255,255,0.08)',
         backdropFilter: 'blur(12px)',
       }}
@@ -107,8 +111,12 @@ export function LiveEnergy({ solarW, soc, alloc, req, history }: LiveEnergyProps
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div
-          className="rounded-xl p-3"
-          style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)' }}
+          className="rounded-xl p-3 transition-shadow"
+          style={{
+            background: hotSolar ? 'rgba(245,179,1,0.10)' : 'rgba(255,255,255,0.03)',
+            border: `1px solid ${hotSolar ? 'rgba(245,179,1,0.65)' : 'rgba(255,255,255,0.08)'}`,
+            boxShadow: hotSolar ? '0 0 0 1px rgba(245,179,1,0.5), 0 0 18px rgba(245,179,1,0.25)' : 'none',
+          }}
         >
           <div className="font-body mb-1 flex items-center gap-2 text-xs text-[#9aa7b4]">
             <Sun size={14} color="#f5b301" aria-hidden /> Solar now
@@ -118,8 +126,12 @@ export function LiveEnergy({ solarW, soc, alloc, req, history }: LiveEnergyProps
           </div>
         </div>
         <div
-          className="rounded-xl p-3"
-          style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)' }}
+          className="rounded-xl p-3 transition-shadow"
+          style={{
+            background: hotBatt ? 'rgba(61,220,132,0.10)' : 'rgba(255,255,255,0.03)',
+            border: `1px solid ${hotBatt ? 'rgba(61,220,132,0.65)' : 'rgba(255,255,255,0.08)'}`,
+            boxShadow: hotBatt ? '0 0 0 1px rgba(61,220,132,0.5), 0 0 18px rgba(61,220,132,0.25)' : 'none',
+          }}
         >
           <div className="font-body mb-1 flex items-center gap-2 text-xs text-[#9aa7b4]">
             <BatteryCharging size={14} color="#3ddc84" aria-hidden /> Battery

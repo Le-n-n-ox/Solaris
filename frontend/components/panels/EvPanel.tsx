@@ -9,6 +9,8 @@ type EvPanelProps = {
   solarSharePct: number;
   etaMin: number | null;
   sessionKwh: number;
+  /** Click-to-focus highlight from the 3D scene. */
+  highlight?: boolean;
 };
 
 type StatusMeta = { label: string; color: string; blurb: string };
@@ -21,16 +23,18 @@ const STATUS: Record<EvStatus, StatusMeta> = {
   done: { label: 'Done', color: '#35d3ff', blurb: 'Session complete.' },
 };
 
-export function EvPanel({ status, powerW, solarSharePct, etaMin, sessionKwh }: EvPanelProps) {
+export function EvPanel({ status, powerW, solarSharePct, etaMin, sessionKwh, highlight }: EvPanelProps) {
   const meta = STATUS[status];
   const solarClamped = Math.max(0, Math.min(100, solarSharePct));
+  const hot = highlight === true;
 
   return (
     <section
-      className="rounded-2xl p-4 sm:p-5"
+      className="rounded-2xl p-4 transition-shadow sm:p-5"
       style={{
-        background: 'rgba(13,18,25,0.78)',
-        border: '1px solid rgba(255,255,255,0.08)',
+        background: 'rgba(13,18,25,0.62)',
+        border: `1px solid ${hot ? 'rgba(53,211,255,0.65)' : 'rgba(255,255,255,0.08)'}`,
+        boxShadow: hot ? '0 0 0 1px rgba(53,211,255,0.5), 0 0 18px rgba(53,211,255,0.25)' : 'none',
         backdropFilter: 'blur(12px)',
       }}
     >

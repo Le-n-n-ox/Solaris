@@ -30,7 +30,7 @@ export function AlertsPanel({ alerts }: AlertsPanelProps) {
     <section
       className="rounded-2xl p-4 sm:p-5"
       style={{
-        background: 'rgba(13,18,25,0.78)',
+        background: 'rgba(13,18,25,0.62)',
         border: '1px solid rgba(255,255,255,0.08)',
         backdropFilter: 'blur(12px)',
       }}

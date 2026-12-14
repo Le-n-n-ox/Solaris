@@ -79,6 +79,20 @@ function writeSceneLive(s: SimSnapshot): void {
   sceneLive.backendLive = s.backendMode === "live";
 }
 
+/* ---- Click-to-focus presets (Night-2 §2.1) ---- */
+export type FocusKey = "clinic" | "homes" | "shops" | "ev" | "battery" | "solar";
+
+export const OVERVIEW_POSE: CamPose = { pos: [20, 15, 24], tgt: [1, 1, 1] };
+
+const FOCUS_POSES: Record<FocusKey, CamPose> = {
+  clinic: { pos: [13.5, 4.5, 0.5], tgt: [8, 1.2, -5] },
+  homes: { pos: [14.5, 4, 6], tgt: [8.4, 0.8, 0.5] },
+  shops: { pos: [14, 4, 12], tgt: [8, 1, 6.5] },
+  ev: { pos: [5.5, 3.5, 14], tgt: [0.8, 1, 8.2] },
+  battery: { pos: [-3, 3.5, 9], tgt: [-8, 1.2, 4] },
+  solar: { pos: [-2, 5.5, 3], tgt: [-8, 1, -4] },
+};
+
 /* Backend payload shapes (backend/app/main.py + sim.py + forecast.py). */
 interface BackendSnapshot {
   sim_hour: number;
@@ -175,6 +189,11 @@ export interface UseSolaris {
   messages: ChatMessage[];
   asking: boolean;
   sendChat: (q: string) => void;
+  paused: boolean;
+  togglePause: () => void;
+  scrubTo: (hr: number) => void;
+  focusKey: FocusKey | null;
+  focusOn: (key: FocusKey | null) => void;
 }
 
 export function useSolaris(): UseSolaris {
@@ -195,6 +214,8 @@ export function useSolaris(): UseSolaris {
   const [chromeHidden, setChromeHidden] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [asking, setAsking] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const [focusKey, setFocusKey] = useState<FocusKey | null>(null);
   const [liveForecast, setLiveForecast] = useState<{
     points: ForecastPoint[]; mae: number; mape: number; model: string;
   } | null>(null);
@@ -210,6 +231,11 @@ export function useSolaris(): UseSolaris {
   const aiCache = useRef(new Map<string, AiExplanation>());
   const backendRef = useRef<{ data: BackendSnapshot; at: number } | null>(null);
   const liveDecisions = useRef<SimSnapshot["decisions"]>([]);
+  const pausedRef = useRef(false);
+  const focusKeyRef = useRef<FocusKey | null>(null);
+  /** Timeline scrub holds the offline engine for 60 s so the clock obeys the scrubber even when live. */
+  const scrubHoldUntil = useRef(0);
+  const mergedRef = useRef<SimSnapshot | null>(null);
 
   const comparison = useMemo(() => runComparison(), []);
 
@@ -271,7 +297,7 @@ export function useSolaris(): UseSolaris {
 
     const toDisplay = (s: SimSnapshot): SimSnapshot => {
       const b = backendRef.current;
-      if (b && Date.now() - b.at < 4000) {
+      if (b && Date.now() - b.at < 4000 && Date.now() > scrubHoldUntil.current) {
         const d = b.data;
         const served = d.allocation.clinic + d.allocation.homes + d.allocation.shops + d.allocation.ev;
         if (liveDecisions.current[0]?.headline !== d.allocation.headline) {
@@ -316,15 +342,18 @@ export function useSolaris(): UseSolaris {
     const frame = (now: number): void => {
       const dt = Math.min(0.1, (now - prev) / 1000);
       prev = now;
-      const s = engine.tick(dt);
-
-      if (!tourRef.current && s.stateKey !== lastKeyRef.current && now - lastNarRef.current > 7000) {
-        lastKeyRef.current = s.stateKey;
-        lastNarRef.current = now;
-        void say(s.stateKey, langRef.current);
+      // Paused: freeze the last merged frame (sim clock, backend overlay, narration all hold).
+      if (!pausedRef.current) {
+        const s = engine.tick(dt);
+        if (!tourRef.current && s.stateKey !== lastKeyRef.current && now - lastNarRef.current > 7000) {
+          lastKeyRef.current = s.stateKey;
+          lastNarRef.current = now;
+          void say(s.stateKey, langRef.current);
+        }
+        mergedRef.current = toDisplay(s);
       }
-
-      const merged = toDisplay(s);
+      const merged = mergedRef.current ?? toDisplay(engine.tick(0));
+      mergedRef.current = merged;
       writeSceneLive(merged);
       if (now - lastPush > 250) {
         lastPush = now;
@@ -345,6 +374,12 @@ export function useSolaris(): UseSolaris {
         if (!res.ok) throw new Error("bad status");
         const data: unknown = await res.json();
         if (isBackendSnapshot(data)) {
+          // Timeline scrub hold: stay on the offline engine so the clock obeys the scrubber.
+          if (Date.now() < scrubHoldUntil.current) {
+            backendRef.current = null;
+            if (!stop) setBackendMode("offline");
+            return;
+          }
           backendRef.current = { data, at: Date.now() };
           if (!stop) setBackendMode("live");
           return;
@@ -455,6 +490,32 @@ export function useSolaris(): UseSolaris {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [latestHeadline]);
 
+  const togglePause = useCallback(() => {
+    setPaused((p) => {
+      pausedRef.current = !p;
+      return !p;
+    });
+  }, []);
+
+  const scrubTo = useCallback((hr: number) => {
+    const clamped = ((hr % 24) + 24) % 24;
+    engineRef.current!.demoSet({ hr: clamped });
+    scrubHoldUntil.current = Date.now() + 60000;
+    backendRef.current = null;
+    setBackendMode("offline");
+    const hh = String(Math.floor(clamped)).padStart(2, "0");
+    const mm = String(Math.floor((clamped % 1) * 60)).padStart(2, "0");
+    setCaption(`Timeline scrubbed to ${hh}:${mm} sim — offline sim holds 60 s`);
+  }, []);
+
+  /** Focus a building (smooth camera glide + panel highlight). Same key again, or null, returns to overview. */
+  const focusOn = useCallback((key: FocusKey | null) => {
+    const next = key !== null && focusKeyRef.current === key ? null : key;
+    focusKeyRef.current = next;
+    setFocusKey(next);
+    setCamGoal(next === null ? { ...OVERVIEW_POSE } : { ...FOCUS_POSES[next] });
+  }, []);
+
   const triggerScenario = useCallback((kind: ScenarioKind) => {
     const key = engineRef.current!.trigger(kind);
     lastKeyRef.current = key;
@@ -468,6 +529,8 @@ export function useSolaris(): UseSolaris {
     if (tourRef.current || recordingRef.current) return;
     tourRef.current = true;
     tourCancel.current = false;
+    focusKeyRef.current = null;
+    setFocusKey(null);
     setTourRunning(true);
     try {
       await runTour({
@@ -592,5 +655,10 @@ export function useSolaris(): UseSolaris {
     messages,
     asking,
     sendChat,
+    paused,
+    togglePause,
+    scrubTo,
+    focusKey,
+    focusOn,
   };
 }

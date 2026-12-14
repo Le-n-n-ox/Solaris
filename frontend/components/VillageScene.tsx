@@ -42,7 +42,7 @@ import {
 } from '@react-three/drei';
 import type { CameraControls as CameraControlsImpl } from '@react-three/drei';
 import { Bloom, EffectComposer, SMAA, Vignette } from '@react-three/postprocessing';
-import { sceneLive } from '../lib/useSolaris';
+import { sceneLive, type FocusKey } from '../lib/useSolaris';
 import type { SimSnapshot } from './scene/types';
 
 export type CamGoal = {
@@ -54,6 +54,8 @@ export type VillageSceneProps = {
   snap: SimSnapshot;
   autoRotate: boolean;
   camGoal: CamGoal | null;
+  /** Click-to-focus (Night-2 §2.1). Stable callback; null returns to overview. */
+  onFocus: (key: FocusKey | null) => void;
 };
 
 /* Debug/verification handles (used by Playwright probes, not by the UI). */
@@ -92,6 +94,28 @@ function dayFactor(timeHrs: number): number {
 function servedRatio(served: number, requested: number): number {
   if (requested <= 0) return 1;
   return Math.max(0, Math.min(1, served / requested));
+}
+
+/* Click-to-focus helpers: stop the event reaching onPointerMissed, show a pointer cursor. */
+type FocusHandler = {
+  onClick: (e: { stopPropagation: () => void }) => void;
+  onPointerOver: () => void;
+  onPointerOut: () => void;
+};
+
+function focusHandlers(onFocus: (key: FocusKey | null) => void, key: FocusKey): FocusHandler {
+  return {
+    onClick: (e) => {
+      e.stopPropagation();
+      onFocus(key);
+    },
+    onPointerOver: () => {
+      document.body.style.cursor = 'pointer';
+    },
+    onPointerOut: () => {
+      document.body.style.cursor = '';
+    },
+  };
 }
 
 /** Frame-rate-independent damp of a clock hour on the 24 h circle. */
@@ -176,10 +200,16 @@ const PANEL_SPOTS: Array<[number, number]> = Array.from({ length: 6 }, (__, i) =
 ]);
 
 /**
- * Everything that never moves. `memo` + zero props = renders exactly once,
+ * Everything that never moves. `memo` + stable props = renders exactly once,
  * so the 4 Hz dashboard updates can never disturb it.
  */
-const StaticWorld = memo(function StaticWorld() {
+const StaticWorld = memo(function StaticWorld({ onFocus }: { onFocus: (key: FocusKey | null) => void }) {
+  const solarH = useMemo(() => focusHandlers(onFocus, 'solar'), [onFocus]);
+  const battH = useMemo(() => focusHandlers(onFocus, 'battery'), [onFocus]);
+  const cliH = useMemo(() => focusHandlers(onFocus, 'clinic'), [onFocus]);
+  const homeH = useMemo(() => focusHandlers(onFocus, 'homes'), [onFocus]);
+  const shopH = useMemo(() => focusHandlers(onFocus, 'shops'), [onFocus]);
+  const evH = useMemo(() => focusHandlers(onFocus, 'ev'), [onFocus]);
   return (
     <group>
       {/* Ground */}
@@ -249,6 +279,36 @@ const StaticWorld = memo(function StaticWorld() {
       <mesh position={[0, 1, 8]} castShadow receiveShadow>
         <boxGeometry args={[0.5, 2, 0.5]} />
         <meshStandardMaterial color={0x37474f} roughness={0.6} />
+      </mesh>
+
+      {/* Invisible click proxies: generous hit boxes so judges can't miss thin
+          parts (panel gaps, charger post). Sole click handlers — the visible
+          meshes carry none, so each click focuses exactly once. */}
+      <mesh position={[-7.8, 1.2, -4.1]} visible={false} {...solarH}>
+        <boxGeometry args={[7.5, 2.2, 4.5]} />
+        <meshBasicMaterial />
+      </mesh>
+      <mesh position={[-8, 1.1, 4]} visible={false} {...battH}>
+        <boxGeometry args={[2.2, 2.6, 1.8]} />
+        <meshBasicMaterial />
+      </mesh>
+      <mesh position={[8, 1.3, -6]} visible={false} {...cliH}>
+        <boxGeometry args={[3.4, 2.9, 3.4]} />
+        <meshBasicMaterial />
+      </mesh>
+      {HOME_XS.map((x) => (
+        <mesh key={`hit-${x}`} position={[x, 1.1, 0]} visible={false} {...homeH}>
+          <boxGeometry args={[2.2, 2.6, 2.2]} />
+          <meshBasicMaterial />
+        </mesh>
+      ))}
+      <mesh position={[8, 1, 6]} visible={false} {...shopH}>
+        <boxGeometry args={[4.9, 2.4, 2.9]} />
+        <meshBasicMaterial />
+      </mesh>
+      <mesh position={[0.9, 1, 8.15]} visible={false} {...evH}>
+        <boxGeometry args={[2.8, 2.4, 1.6]} />
+        <meshBasicMaterial />
       </mesh>
 
       {/* Acacia trees, instanced: trunks + flattened canopies. */}
@@ -762,7 +822,8 @@ function CameraRig({ camGoal, autoRotate }: { camGoal: CamGoal | null; autoRotat
   useFrame((_, rawDt) => {
     const c = controls.current;
     if (c === null) return;
-    const dt = Math.min(rawDt, 0.1);
+    // Wall-clock pacing down to ~4 fps; bigger hitches stretch the motion instead of snapping.
+    const dt = Math.min(rawDt, 0.25);
     const s = st.current;
     const want =
       autoRef.current && !tourRef.current && !s.interacting && performance.now() >= s.resumeAt;
@@ -770,7 +831,7 @@ function CameraRig({ camGoal, autoRotate }: { camGoal: CamGoal | null; autoRotat
     if (Math.abs(spin.current) > 1e-4) c.azimuthAngle += spin.current * dt;
     const a = anim.current;
     if (a !== null && !s.interacting) {
-      a.t += Math.min(rawDt, 0.05) / TOUR_GLIDE_S;
+      a.t += dt / TOUR_GLIDE_S;
       const k = a.t >= 1 ? 1 : easeInOutCubic(a.t);
       _glidePos.lerpVectors(a.fp, a.tp, k);
       _glideTgt.lerpVectors(a.ft, a.tt, k);
@@ -826,10 +887,28 @@ const FpsProbe = memo(function FpsProbe() {
   return null;
 });
 
-function VillageSceneInner({ autoRotate, camGoal }: VillageSceneProps) {
+function VillageSceneInner({ autoRotate, camGoal, onFocus }: VillageSceneProps) {
   const [degraded, setDegraded] = useState(false);
   const mountT = useRef(0);
   if (mountT.current === 0) mountT.current = performance.now();
+  /* Distinguish click-to-deselect from orbit drags: only a near-stationary
+   * press that misses every mesh returns to overview. */
+  const downAt = useRef<{ x: number; y: number } | null>(null);
+  const handlePointerDown = useCallback((e: { clientX: number; clientY: number }) => {
+    downAt.current = { x: e.clientX, y: e.clientY };
+  }, []);
+  const handlePointerMissed = useCallback(
+    (e: { clientX: number; clientY: number }) => {
+      const d = downAt.current;
+      downAt.current = null;
+      if (d === null) {
+        onFocus(null);
+        return;
+      }
+      if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 6) onFocus(null);
+    },
+    [onFocus],
+  );
   /* Ignore slow frames during load/shader warmup so quality starts high. */
   const onDecline = useCallback(() => {
     if (performance.now() - mountT.current > 4000) setDegraded(true);
@@ -842,7 +921,7 @@ function VillageSceneInner({ autoRotate, camGoal }: VillageSceneProps) {
     [],
   );
   return (
-    <div style={{ position: 'relative', width: '100%', height: '100%' }}>
+    <div style={{ position: 'relative', width: '100%', height: '100%' }} onPointerDown={handlePointerDown}>
       {showFps && (
         <div
           id="solaris-fps"
@@ -863,9 +942,15 @@ function VillageSceneInner({ autoRotate, camGoal }: VillageSceneProps) {
           -- fps
         </div>
       )}
-      <Canvas shadows dpr={DPR_RANGE} camera={CAMERA_PROPS} gl={GL_PROPS}>
+      <Canvas
+        shadows
+        dpr={DPR_RANGE}
+        camera={CAMERA_PROPS}
+        gl={GL_PROPS}
+        onPointerMissed={handlePointerMissed}
+      >
         <PerformanceMonitor onDecline={onDecline} onIncline={onIncline} flipflops={3} ms={500}>
-          <StaticWorld />
+          <StaticWorld onFocus={onFocus} />
           <HubLed />
           <Tags />
           <Dynamics />

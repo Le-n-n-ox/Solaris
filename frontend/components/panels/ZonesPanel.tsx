@@ -6,6 +6,8 @@ import type { Allocation, ZoneRequest } from './types';
 type ZonesPanelProps = {
   req: ZoneRequest;
   alloc: Allocation;
+  /** Click-to-focus highlight from the 3D scene. */
+  highlight?: 'clinic' | 'homes' | 'shops' | null;
 };
 
 type ZoneDef = {
@@ -27,12 +29,12 @@ function ZoneIcon({ zone, color }: { zone: ZoneDef['key']; color: string }) {
   return <Store size={18} color={color} aria-hidden />;
 }
 
-export function ZonesPanel({ req, alloc }: ZonesPanelProps) {
+export function ZonesPanel({ req, alloc, highlight }: ZonesPanelProps) {
   return (
     <section
-      className="rounded-2xl p-4 sm:p-5"
+      className="@container rounded-2xl p-4 sm:p-5"
       style={{
-        background: 'rgba(13,18,25,0.78)',
+        background: 'rgba(13,18,25,0.62)',
         border: '1px solid rgba(255,255,255,0.08)',
         backdropFilter: 'blur(12px)',
       }}
@@ -45,17 +47,22 @@ export function ZonesPanel({ req, alloc }: ZonesPanelProps) {
         </span>
       </div>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 @min-[430px]:grid-cols-3">
         {ZONES.map((z) => {
           const served = alloc[z.key];
           const requested = req[z.key];
           const pct = requested <= 0 ? 100 : Math.max(0, Math.min(100, (served / requested) * 100));
           const shortfall = requested - served > 0.5;
+          const hot = highlight === z.key;
           return (
             <div
               key={z.key}
-              className="rounded-xl p-3"
-              style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)' }}
+              className="rounded-xl p-3 transition-shadow"
+              style={{
+                background: hot ? `${z.color}14` : 'rgba(255,255,255,0.03)',
+                border: `1px solid ${hot ? `${z.color}aa` : 'rgba(255,255,255,0.08)'}`,
+                boxShadow: hot ? `0 0 0 1px ${z.color}88, 0 0 18px ${z.color}44` : 'none',
+              }}
             >
               <div className="mb-2 flex items-center gap-2">
                 <ZoneIcon zone={z.key} color={z.color} />
