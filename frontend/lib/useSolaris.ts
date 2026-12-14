@@ -1,0 +1,525 @@
+"use client";
+
+/**
+ * Central orchestrator: runs the offline simulation engine every frame,
+ * overlays live backend numbers when reachable (silent fallback otherwise),
+ * and owns narration, the scripted tour, recording and Ask Solaris chat.
+ */
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { CLINIC_W, EV_REQ_W, homesProfile, shopsProfile, solarProfile } from "./sim/profiles";
+import { runComparison, SimEngine, type ComparisonResult, type ScenarioKind } from "./sim/engine";
+import { LANG_NEXT, NARRATION, speak } from "./sim/narration";
+import type { EvStatus, ForecastPoint, Lang, SimSnapshot, StateKey } from "./sim/types";
+import { askSolaris, fetchExplanation, type AiExplanation, type ChatMessage } from "./ai";
+import { runTour, type CamPose } from "./tour";
+import { recordTour } from "./recorder";
+
+const FASTAPI = "http://localhost:8000";
+
+/* Backend payload shapes (backend/app/main.py + sim.py + forecast.py). */
+interface BackendSnapshot {
+  sim_hour: number;
+  solar_w: number;
+  soc: number;
+  cloud: boolean;
+  spike: boolean;
+  requested: { clinic: number; homes: number; shops: number; ev: number };
+  allocation: {
+    clinic: number;
+    homes: number;
+    shops: number;
+    ev: number;
+    battery_charge: number;
+    discharge_w: number;
+    headline: string;
+    reason: string;
+    action: string;
+  };
+  ev: { active: boolean; delivered_wh: number; session_wh: number; state: string; solar_share_pct: number };
+}
+
+const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+
+function isBackendSnapshot(u: unknown): u is BackendSnapshot {
+  if (typeof u !== "object" || u === null) return false;
+  const o = u as Record<string, unknown>;
+  const req = o.requested as Record<string, unknown> | undefined;
+  const alloc = o.allocation as Record<string, unknown> | undefined;
+  const ev = o.ev as Record<string, unknown> | undefined;
+  return (
+    isNum(o.sim_hour) && isNum(o.solar_w) && isNum(o.soc) &&
+    !!req && isNum(req.clinic) && isNum(req.homes) && isNum(req.shops) && isNum(req.ev) &&
+    !!alloc && isNum(alloc.clinic) && isNum(alloc.ev) && typeof alloc.headline === "string" &&
+    !!ev && typeof ev.active === "boolean"
+  );
+}
+
+interface ForecastPayload {
+  model: string;
+  metrics: { mae_w: number; mape_pct: number; baseline_mae_w: number; baseline_mape_pct: number };
+  points: { in_min: number; hour: number; demand_w: number; solar_w: number; persist_w: number }[];
+}
+
+function isForecastPayload(u: unknown): u is ForecastPayload {
+  if (typeof u !== "object" || u === null) return false;
+  const o = u as Record<string, unknown>;
+  return typeof o.model === "string" && Array.isArray(o.points);
+}
+
+function deriveStateKey(
+  soc: number, solarW: number, evReq: number, evAlloc: number, served: number,
+): StateKey {
+  if (soc < 20) return "low";
+  if (evReq > 0) return evAlloc >= evReq - 1 ? "evfull" : evAlloc > 1 ? "evthr" : "evdel";
+  if (solarW > served + 5) return "surplus";
+  if (solarW < 20) return "night";
+  return "deficit";
+}
+
+function mapEvStatus(active: boolean, st: string): EvStatus {
+  if (!active) return st === "complete" || st === "done" ? "done" : "idle";
+  if (st === "throttled") return "throttled";
+  if (st === "delayed") return "delayed";
+  return "charging";
+}
+
+export interface UseSolaris {
+  snap: SimSnapshot;
+  history: { t: number; solar: number; load: number }[];
+  lang: Lang;
+  cycleLang: () => void;
+  voice: boolean;
+  setVoice: (v: boolean) => void;
+  speed: number;
+  cycleSpeed: () => void;
+  autoRotate: boolean;
+  setAutoRotate: (v: boolean) => void;
+  camGoal: CamPose | null;
+  caption: string;
+  backendMode: "live" | "offline";
+  ai: AiExplanation | null;
+  comparison: ComparisonResult;
+  forecast: ForecastPoint[];
+  forecastMae: number | null;
+  forecastMape: number | null;
+  forecastModel: string;
+  triggerScenario: (k: ScenarioKind) => void;
+  tourRunning: boolean;
+  toggleTour: () => void;
+  recording: boolean;
+  startRecording: () => void;
+  chromeHidden: boolean;
+  messages: ChatMessage[];
+  asking: boolean;
+  sendChat: (q: string) => void;
+}
+
+export function useSolaris(): UseSolaris {
+  const engineRef = useRef<SimEngine | null>(null);
+  if (!engineRef.current) engineRef.current = new SimEngine();
+
+  const [snap, setSnap] = useState<SimSnapshot>(() => engineRef.current!.tick(0.016));
+  const [lang, setLang] = useState<Lang>("en");
+  const [voice, setVoiceState] = useState(true);
+  const [speed, setSpeedState] = useState(1);
+  const [autoRotate, setAutoRotateState] = useState(true);
+  const [camGoal, setCamGoal] = useState<CamPose | null>(null);
+  const [caption, setCaption] = useState("Click anywhere to enable voice · Bonyeza popote kuwasha sauti");
+  const [backendMode, setBackendMode] = useState<"live" | "offline">("offline");
+  const [ai, setAi] = useState<AiExplanation | null>(null);
+  const [tourRunning, setTourRunning] = useState(false);
+  const [recording, setRecording] = useState(false);
+  const [chromeHidden, setChromeHidden] = useState(false);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [asking, setAsking] = useState(false);
+  const [liveForecast, setLiveForecast] = useState<{
+    points: ForecastPoint[]; mae: number; mape: number; model: string;
+  } | null>(null);
+
+  const langRef = useRef(lang);
+  const voiceRef = useRef(voice);
+  const tourRef = useRef(false);
+  const recordingRef = useRef(false);
+  const tourCancel = useRef(false);
+  const lastKeyRef = useRef<StateKey>("night");
+  const lastNarRef = useRef(0);
+  const lastAiRef = useRef(0);
+  const aiCache = useRef(new Map<string, AiExplanation>());
+  const backendRef = useRef<{ data: BackendSnapshot; at: number } | null>(null);
+  const liveDecisions = useRef<SimSnapshot["decisions"]>([]);
+
+  const comparison = useMemo(() => runComparison(), []);
+
+  const setVoice = useCallback((v: boolean) => {
+    voiceRef.current = v;
+    setVoiceState(v);
+    if (!v && typeof window !== "undefined" && "speechSynthesis" in window) {
+      try {
+        window.speechSynthesis.cancel();
+      } catch {
+        /* ignored */
+      }
+    }
+  }, []);
+
+  const setAutoRotate = useCallback((v: boolean) => {
+    setAutoRotateState(v);
+  }, []);
+
+  const say = useCallback((line: StateKey | string, l: Lang): Promise<void> => {
+    const text =
+      typeof line === "string" && line in NARRATION.en ? NARRATION[l][line as StateKey] : (line as string);
+    setCaption(text);
+    if (!voiceRef.current) return Promise.resolve();
+    return speak(text, l);
+  }, []);
+
+  const setLangAndSay = useCallback(
+    (l: Lang) => {
+      langRef.current = l;
+      setLang(l);
+    },
+    [],
+  );
+
+  const cycleLang = useCallback(() => {
+    const next = LANG_NEXT[langRef.current];
+    setLangAndSay(next);
+    void say(lastKeyRef.current, next);
+  }, [say, setLangAndSay]);
+
+  const cycleSpeed = useCallback(() => {
+    setSpeedState((s) => {
+      const next = s >= 4 ? 1 : s * 2;
+      if (engineRef.current) engineRef.current.speed = next;
+      return next;
+    });
+  }, []);
+
+  /* ---- main simulation loop ---- */
+  useEffect(() => {
+    const engine = engineRef.current!;
+    let raf = 0;
+    let prev = performance.now();
+    let lastPush = 0;
+
+    const frame = (now: number): void => {
+      const dt = Math.min(0.1, (now - prev) / 1000);
+      prev = now;
+      const s = engine.tick(dt);
+
+      if (!tourRef.current && s.stateKey !== lastKeyRef.current && now - lastNarRef.current > 7000) {
+        lastKeyRef.current = s.stateKey;
+        lastNarRef.current = now;
+        void say(s.stateKey, langRef.current);
+      }
+
+      if (now - lastPush > 100) {
+        lastPush = now;
+        const b = backendRef.current;
+        if (b && Date.now() - b.at < 4000) {
+          const d = b.data;
+          const served = d.allocation.clinic + d.allocation.homes + d.allocation.shops + d.allocation.ev;
+          if (liveDecisions.current[0]?.headline !== d.allocation.headline) {
+            liveDecisions.current.unshift({
+              t: d.sim_hour,
+              headline: d.allocation.headline,
+              reason: d.allocation.reason,
+              action: d.allocation.action,
+            });
+            if (liveDecisions.current.length > 60) liveDecisions.current.length = 60;
+          }
+          const evStatus = mapEvStatus(d.ev.active, d.ev.state);
+          const remaining = Math.max(0, d.ev.session_wh - d.ev.delivered_wh);
+          setSnap({
+            ...s,
+            timeHrs: d.sim_hour,
+            solarW: d.solar_w,
+            soc: d.soc,
+            req: { ...d.requested },
+            alloc: {
+              clinic: d.allocation.clinic,
+              homes: d.allocation.homes,
+              shops: d.allocation.shops,
+              ev: d.allocation.ev,
+              batteryCharge: d.allocation.battery_charge,
+              dischargeW: d.allocation.discharge_w,
+            },
+            evStatus,
+            evSolarShare: d.ev.solar_share_pct,
+            evEtaMin: d.ev.active ? (d.allocation.ev > 1 ? (remaining / d.allocation.ev) * 60 : Number.POSITIVE_INFINITY) : 0,
+            sessionKwh: d.ev.delivered_wh / 1000,
+            decisions: liveDecisions.current,
+            stateKey: deriveStateKey(d.soc, d.solar_w, d.requested.ev, d.allocation.ev, served),
+            cloudActive: d.cloud,
+            spikeActive: d.spike,
+            backendMode: "live",
+          });
+        } else {
+          setSnap({ ...s, backendMode: "offline" });
+        }
+      }
+      raf = requestAnimationFrame(frame);
+    };
+    raf = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(raf);
+  }, [say]);
+
+  /* ---- backend reachability poll (silent fallback) ---- */
+  useEffect(() => {
+    let stop = false;
+    const poll = async (): Promise<void> => {
+      try {
+        const res = await fetch(`${FASTAPI}/energy/current`, { signal: AbortSignal.timeout(2000) });
+        if (!res.ok) throw new Error("bad status");
+        const data: unknown = await res.json();
+        if (isBackendSnapshot(data)) {
+          backendRef.current = { data, at: Date.now() };
+          if (!stop) setBackendMode("live");
+          return;
+        }
+        throw new Error("bad shape");
+      } catch {
+        backendRef.current = null;
+        if (!stop) setBackendMode("offline");
+      }
+    };
+    void poll();
+    const id = setInterval(() => void poll(), 3000);
+    return () => {
+      stop = true;
+      clearInterval(id);
+    };
+  }, []);
+
+  /* ---- live forecast poll ---- */
+  useEffect(() => {
+    if (backendMode !== "live") {
+      setLiveForecast(null);
+      return;
+    }
+    let stop = false;
+    const poll = async (): Promise<void> => {
+      try {
+        const res = await fetch(`${FASTAPI}/forecast?horizon_min=60`, { signal: AbortSignal.timeout(4000) });
+        if (!res.ok) return;
+        const data: unknown = await res.json();
+        if (!isForecastPayload(data) || stop) return;
+        setLiveForecast({
+          points: data.points.map((p) => ({ t: p.hour, demand: p.demand_w, solar: p.solar_w, persistDemand: p.persist_w })),
+          mae: data.metrics.mae_w,
+          mape: data.metrics.mape_pct,
+          model: `${data.model} · MAE ${data.metrics.mae_w.toFixed(1)} W (baseline ${data.metrics.baseline_mae_w.toFixed(1)})`,
+        });
+      } catch {
+        /* keep previous */
+      }
+    };
+    void poll();
+    const id = setInterval(() => void poll(), 30000);
+    return () => {
+      stop = true;
+      clearInterval(id);
+    };
+  }, [backendMode]);
+
+  /* ---- offline forecast from known schedules ---- */
+  const offlineForecast = useMemo((): ForecastPoint[] => {
+    const pts: ForecastPoint[] = [];
+    const base = snap.timeHrs;
+    const evAhead = snap.evStatus === "charging" || snap.evStatus === "throttled" || snap.evStatus === "delayed" ? EV_REQ_W : 0;
+    const persist = snap.req.clinic + snap.req.homes + snap.req.shops + snap.req.ev;
+    for (let m = 5; m <= 60; m += 5) {
+      const h = (base + m / 60) % 24;
+      pts.push({
+        t: h,
+        demand: CLINIC_W + homesProfile(h) + shopsProfile(h, false) + evAhead,
+        solar: solarProfile(h, false),
+        persistDemand: persist,
+      });
+    }
+    return pts;
+  }, [snap.timeHrs, snap.evStatus, snap.req]);
+
+  const forecast = liveForecast?.points ?? offlineForecast;
+  const forecastMae = liveForecast?.mae ?? null;
+  const forecastMape = liveForecast?.mape ?? null;
+  const forecastModel = liveForecast?.model ?? "schedule · offline sim";
+
+  /* ---- AI explainer on decision change (debounced + cached) ---- */
+  const latestHeadline = snap.decisions[0]?.headline ?? "";
+  useEffect(() => {
+    const d = liveDecisions.current[0] ?? null;
+    const latest = snap.backendMode === "live" ? d : (snap.decisions[0] ?? null);
+    if (!latest) return;
+    const key = `${latest.action}|${latest.headline}|${Math.round(snap.solarW / 50)}|${Math.round(snap.soc / 5)}|${langRef.current}`;
+    const hit = aiCache.current.get(key);
+    if (hit) {
+      setAi(hit);
+      return;
+    }
+    const now = Date.now();
+    if (now - lastAiRef.current < 5000) return;
+    lastAiRef.current = now;
+    let cancelled = false;
+    void fetchExplanation({
+      timeHrs: snap.timeHrs,
+      solarW: snap.solarW,
+      soc: snap.soc,
+      req: snap.req,
+      alloc: snap.alloc,
+      headline: latest.headline,
+      reason: latest.reason,
+      action: latest.action,
+      language: langRef.current,
+    }).then((r) => {
+      if (!cancelled && r) {
+        aiCache.current.set(key, r);
+        setAi(r);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [latestHeadline]);
+
+  const triggerScenario = useCallback((kind: ScenarioKind) => {
+    const key = engineRef.current!.trigger(kind);
+    lastKeyRef.current = key;
+    lastNarRef.current = performance.now();
+    void say(key, langRef.current);
+    // Mirror to the backend sim when live (fire-and-forget).
+    fetch(`${FASTAPI}/scenario/${kind}`, { method: "POST", signal: AbortSignal.timeout(2000) }).catch(() => undefined);
+  }, [say]);
+
+  const startTour = useCallback(async () => {
+    if (tourRef.current || recordingRef.current) return;
+    tourRef.current = true;
+    tourCancel.current = false;
+    setTourRunning(true);
+    try {
+      await runTour({
+        engine: engineRef.current!,
+        setLang: setLangAndSay,
+        say,
+        setCam: setCamGoal,
+        setAutoRotate,
+        isCancelled: () => tourCancel.current,
+      });
+      setCaption("Tour finished — Asante, Erokamano, thank you!");
+    } finally {
+      tourRef.current = false;
+      setTourRunning(false);
+    }
+  }, [say, setLangAndSay, setAutoRotate]);
+
+  const toggleTour = useCallback(() => {
+    if (tourRef.current) {
+      tourCancel.current = true;
+      if (typeof window !== "undefined" && "speechSynthesis" in window) {
+        try {
+          window.speechSynthesis.cancel();
+        } catch {
+          /* ignored */
+        }
+      }
+    } else {
+      void startTour();
+    }
+  }, [startTour]);
+
+  const startRecording = useCallback(() => {
+    if (recordingRef.current || tourRef.current) return;
+    recordingRef.current = true;
+    setRecording(true);
+    void recordTour({ countdown: setCaption, setChromeHidden, runTour: startTour })
+      .catch((e: unknown) => {
+        setCaption(`Recording cancelled: ${e instanceof Error ? e.message : "unknown error"}`);
+      })
+      .finally(() => {
+        recordingRef.current = false;
+        setRecording(false);
+      });
+  }, [startTour]);
+
+  const sendChat = useCallback(
+    (q: string) => {
+      const question = q.trim();
+      if (!question || asking) return;
+      const userMsg: ChatMessage = { role: "user", content: question };
+      const next = [...messages, userMsg];
+      setMessages(next);
+      setAsking(true);
+      const s = snap;
+      const eng = engineRef.current!;
+      void askSolaris(
+        question,
+        {
+          timeHrs: s.timeHrs,
+          solarW: s.solarW,
+          soc: s.soc,
+          req: s.req,
+          alloc: s.alloc,
+          headline: s.decisions[0]?.headline ?? "",
+          reason: s.decisions[0]?.reason ?? "",
+          action: s.decisions[0]?.action ?? "",
+          decisions: s.decisions.slice(0, 8).map((d) => `${d.headline} — ${d.reason}`),
+          totals: { ...eng.totals },
+        },
+        next,
+        langRef.current,
+      )
+        .then((answer) => {
+          const assistantMsg: ChatMessage = {
+            role: "assistant",
+            content: answer ?? "The AI service is unreachable right now. The rule-based panel above still shows the live decision and reason (simulation).",
+          };
+          setMessages([...next, assistantMsg]);
+        })
+        .finally(() => setAsking(false));
+    },
+    [asking, messages, snap],
+  );
+
+  /* Downsample history for charts (10 Hz pushes, ≤1500 pts → ≤200). */
+  const history = useMemo(() => {
+    const h = snap.history;
+    if (h.length <= 200) return h.slice();
+    const step = h.length / 200;
+    const out: { t: number; solar: number; load: number }[] = [];
+    for (let i = 0; i < 200; i++) out.push(h[Math.floor(i * step)]);
+    return out;
+  }, [snap]);
+
+  return {
+    snap,
+    history,
+    lang,
+    cycleLang,
+    voice,
+    setVoice,
+    speed,
+    cycleSpeed,
+    autoRotate,
+    setAutoRotate,
+    camGoal,
+    caption,
+    backendMode,
+    ai,
+    comparison,
+    forecast,
+    forecastMae,
+    forecastMape,
+    forecastModel,
+    triggerScenario,
+    tourRunning,
+    toggleTour,
+    recording,
+    startRecording,
+    chromeHidden,
+    messages,
+    asking,
+    sendChat,
+  };
+}
