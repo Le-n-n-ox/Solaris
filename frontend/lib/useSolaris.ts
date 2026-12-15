@@ -241,8 +241,10 @@ export function useSolaris(): UseSolaris {
   const liveDecisions = useRef<SimSnapshot["decisions"]>([]);
   const pausedRef = useRef(false);
   const focusKeyRef = useRef<FocusKey | null>(null);
-  /** Timeline scrub holds the offline engine for 60 s so the clock obeys the scrubber even when live. */
+  /** Timeline scrub holds the offline engine for 15 min so the clock obeys the scrubber even when live. */
   const scrubHoldUntil = useRef(0);
+  /** Set by scrubTo: redraw once even while paused, so the scrubbed hour shows immediately. */
+  const scrubRefresh = useRef(false);
   const mergedRef = useRef<SimSnapshot | null>(null);
 
   const comparison = useMemo(() => runComparison(), []);
@@ -358,7 +360,11 @@ export function useSolaris(): UseSolaris {
           void say(s.stateKey, langRef.current);
         }
         mergedRef.current = toDisplay(s);
+      } else if (scrubRefresh.current) {
+        // Paused + scrubbed: show the new hour now (sky, sun, loads), clock stays held.
+        mergedRef.current = { ...engine.tick(0), backendMode: "offline" };
       }
+      scrubRefresh.current = false;
       const merged = mergedRef.current ?? toDisplay(engine.tick(0));
       mergedRef.current = merged;
       writeSceneLive(merged);
@@ -541,12 +547,14 @@ export function useSolaris(): UseSolaris {
   const scrubTo = useCallback((hr: number) => {
     const clamped = ((hr % 24) + 24) % 24;
     engineRef.current!.demoSet({ hr: clamped });
-    scrubHoldUntil.current = Date.now() + 60000;
+    scrubRefresh.current = true;
+    // Hold the scrubbed clock for a whole demo (the live backend clock can't be set from here).
+    scrubHoldUntil.current = Date.now() + 15 * 60000;
     backendRef.current = null;
     setBackendMode("offline");
     const hh = String(Math.floor(clamped)).padStart(2, "0");
     const mm = String(Math.floor((clamped % 1) * 60)).padStart(2, "0");
-    setCaption(`Timeline scrubbed to ${hh}:${mm} sim — offline sim holds 60 s`);
+    setCaption(`Timeline set to ${hh}:${mm} (simulation)`);
   }, []);
 
   /** Focus a building (smooth camera glide + panel highlight). Same key again, or null, returns to overview. */
