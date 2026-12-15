@@ -47,7 +47,7 @@ export const PriorityLadder = memo(function PriorityLadder({ req, alloc, highlig
               </span>
               <span
                 className={`flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px] font-semibold ${short && !idle ? 'pulse-soft' : ''}`}
-                style={{ background: idle ? 'rgb(var(--fg-rgb) / 0.06)' : short ? '#f5b30122' : '#3ddc8422', color: idle ? 'var(--c-muted)' : short ? '#f5b301' : '#3ddc84' }}
+                style={{ background: idle ? 'rgb(var(--fg-rgb) / 0.06)' : short ? '#f5b30122' : '#3ddc8422', color: idle ? 'var(--c-muted)' : `color-mix(in srgb, ${short ? '#f5b301' : '#3ddc84'} 55%, var(--c-text))` }}
               >
                 <span className="h-1.5 w-1.5 rounded-full" style={{ background: 'currentColor' }} />
                 {status}
