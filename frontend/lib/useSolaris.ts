@@ -89,15 +89,16 @@ function writeSceneLive(s: SimSnapshot): void {
 /* ---- Click-to-focus presets (Night-2 §2.1) ---- */
 export type FocusKey = "clinic" | "homes" | "shops" | "ev" | "battery" | "solar";
 
-export const OVERVIEW_POSE: CamPose = { pos: [20, 15, 24], tgt: [1, 1, 1] };
+export const OVERVIEW_POSE: CamPose = { pos: [27, 20, 32], tgt: [1, 1, 1] };
 
+/* Shifted with the village spread (components/scene/layout.ts, SPREAD_K 0.45). */
 const FOCUS_POSES: Record<FocusKey, CamPose> = {
-  clinic: { pos: [13.5, 4.5, 0.5], tgt: [8, 1.2, -5] },
-  homes: { pos: [14.5, 4, 6], tgt: [8.4, 0.8, 0.5] },
-  shops: { pos: [14, 4, 12], tgt: [8, 1, 6.5] },
-  ev: { pos: [5.5, 3.5, 14], tgt: [0.8, 1, 8.2] },
-  battery: { pos: [-3, 3.5, 9], tgt: [-8, 1.2, 4] },
-  solar: { pos: [-2, 5.5, 3], tgt: [-8, 1, -4] },
+  clinic: { pos: [17.1, 4.5, -2.2], tgt: [11.6, 1.2, -7.7] },
+  homes: { pos: [18.3, 4, 6], tgt: [12.2, 0.8, 0.5] },
+  shops: { pos: [17.6, 4, 14.7], tgt: [11.6, 1, 9.2] },
+  ev: { pos: [5.9, 3.5, 17.7], tgt: [1.2, 1, 11.9] },
+  battery: { pos: [-6.6, 3.5, 10.8], tgt: [-11.6, 1.2, 5.8] },
+  solar: { pos: [-5.6, 5.5, 1.2], tgt: [-11.6, 1, -5.8] },
 };
 
 /* Backend payload shapes (backend/app/main.py + sim.py + forecast.py). */

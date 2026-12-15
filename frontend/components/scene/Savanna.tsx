@@ -56,7 +56,7 @@ function grassy(x: number, z: number, paths: Seg[]): boolean {
     const d = distToSeg(x, z, s);
     if (d < 1.6) pathK = Math.max(pathK, 1 - d / 1.6);
   }
-  const murramK = Math.max((1 - smoothstep(8, 15, r)) * 0.75, pathK * 0.9);
+  const murramK = Math.max((1 - smoothstep(11, 19, r)) * 0.75, pathK * 0.9);
   return murramK < 0.42;
 }
 
@@ -167,14 +167,19 @@ function makeCanopyGeometry(): THREE.BufferGeometry {
 
 const Acacias = memo(function Acacias({ terrainH, paths, treeSpots }: Omit<SavannaProps, 'sky'>) {
   const spots = useMemo(() => {
-    const out: Array<[number, number, number]> = treeSpots.map(([x, z, k]) => [x, z, Math.min(k, 1.05) * 0.9]);
+    // Building centres after the village spread: no tree may grow on a roof.
+    const keepOut: Array<[number, number]> = [[-11.6, -5.8], [-11.6, 5.8], [11.6, -8.7], [12.2, 0], [11.6, 8.7], [1.3, 11.9], [0, 0]];
+    const clear = (x: number, z: number) => keepOut.every(([bx, bz]) => Math.hypot(bx - x, bz - z) > 6);
+    const out: Array<[number, number, number]> = treeSpots
+      .filter(([x, z]) => clear(x, z))
+      .map(([x, z, k]) => [x, z, Math.min(k, 1.05) * 0.9]);
     const rnd = mulberry32(7741);
     for (let tries = 0; out.length < treeSpots.length + 24 && tries < 900; tries++) {
       const r = 17 + rnd() * 17;
       const a = rnd() * Math.PI * 2;
       const x = Math.cos(a) * r;
       const z = Math.sin(a) * r;
-      if (!grassy(x, z, paths)) continue;
+      if (!grassy(x, z, paths) || !clear(x, z)) continue;
       if (out.some(([ox, oz]) => Math.hypot(ox - x, oz - z) < 5.5)) continue;
       out.push([x, z, 0.7 + rnd() * 0.4]);
     }
