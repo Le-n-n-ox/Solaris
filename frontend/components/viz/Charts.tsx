@@ -85,7 +85,7 @@ export const ServedStack = memo(function ServedStack({ trail, height = 260 }: { 
           <CartesianGrid stroke={GRID} vertical={false} />
           <XAxis dataKey="h" tick={AXIS} tickLine={false} axisLine={false} tickFormatter={clock} minTickGap={36} />
           <YAxis tick={AXIS} tickLine={false} axisLine={false} />
-          <Tooltip content={<Tip />} cursor={{ stroke: 'rgba(255,255,255,0.3)', strokeDasharray: '4 4' }} />
+          <Tooltip content={<Tip />} cursor={{ stroke: 'rgb(var(--fg-rgb) / 0.3)', strokeDasharray: '4 4' }} />
           <Legend wrapperStyle={{ fontSize: 11, color: 'var(--c-muted)' }} iconType="circle" />
           {(['clinic', 'homes', 'shops', 'ev'] as const).map((k) => (
             <Area key={k} type="monotone" stackId="1" dataKey={k} name={k === 'ev' ? 'E-boda' : k[0].toUpperCase() + k.slice(1)} stroke={ZONE_COLORS[k]} strokeWidth={1.5} fill={`url(#ss-${k})`} isAnimationActive={intro} animationDuration={1400} />
@@ -114,7 +114,7 @@ export const SolarSoc = memo(function SolarSoc({ trail, height = 260 }: { trail:
           <XAxis dataKey="h" tick={AXIS} tickLine={false} axisLine={false} tickFormatter={clock} minTickGap={36} />
           <YAxis yAxisId="w" tick={AXIS} tickLine={false} axisLine={false} />
           <YAxis yAxisId="p" orientation="right" domain={[0, 100]} tick={AXIS} tickLine={false} axisLine={false} unit="%" />
-          <Tooltip content={<Tip unit="" />} cursor={{ stroke: 'rgba(255,255,255,0.3)', strokeDasharray: '4 4' }} />
+          <Tooltip content={<Tip unit="" />} cursor={{ stroke: 'rgb(var(--fg-rgb) / 0.3)', strokeDasharray: '4 4' }} />
           <Legend wrapperStyle={{ fontSize: 11, color: 'var(--c-muted)' }} iconType="circle" />
           <Area yAxisId="w" type="monotone" dataKey="solar" name="Solar W" stroke="#f5b301" strokeWidth={2} fill="url(#sc-solar)" isAnimationActive={intro} animationDuration={1400} />
           <Line yAxisId="p" type="monotone" dataKey="soc" name="Battery %" stroke="#3ddc84" strokeWidth={2.4} dot={false} isAnimationActive={intro} animationDuration={1600} />
@@ -144,7 +144,7 @@ export const DayChart = memo(function DayChart({ history, nowH, height = 280 }: 
           <CartesianGrid stroke={GRID} vertical={false} />
           <XAxis dataKey="t" type="number" domain={[0, 24]} ticks={[0, 4, 8, 12, 16, 20, 24]} tick={AXIS} tickLine={false} axisLine={false} tickFormatter={(v: number) => `${v}h`} />
           <YAxis tick={AXIS} tickLine={false} axisLine={false} />
-          <Tooltip content={<Tip />} cursor={{ stroke: 'rgba(255,255,255,0.3)', strokeDasharray: '4 4' }} />
+          <Tooltip content={<Tip />} cursor={{ stroke: 'rgb(var(--fg-rgb) / 0.3)', strokeDasharray: '4 4' }} />
           <Legend wrapperStyle={{ fontSize: 11, color: 'var(--c-muted)' }} iconType="circle" />
           <ReferenceLine x={nowH} stroke="var(--c-accent)" strokeDasharray="4 4" label={{ value: 'now', fill: 'var(--c-accent)', fontSize: 10, position: 'insideTopRight' }} />
           <Area type="monotone" dataKey="solar" name="Solar" stroke="#f5b301" strokeWidth={2} fill="url(#dc-solar)" isAnimationActive={intro} animationDuration={1500} />
@@ -171,7 +171,7 @@ export const RadialZones = memo(function RadialZones({ req, alloc }: { req: Serv
       <ResponsiveContainer width="100%" height="100%">
         <RadialBarChart data={data} innerRadius="28%" outerRadius="100%" startAngle={90} endAngle={-270} barSize={13}>
           <PolarAngleAxis type="number" domain={[0, 100]} tick={false} />
-          <RadialBar dataKey="v" background={{ fill: 'rgba(255,255,255,0.06)' }} cornerRadius={8} isAnimationActive={intro} animationDuration={1500} />
+          <RadialBar dataKey="v" background={{ fill: 'rgb(var(--fg-rgb) / 0.06)' }} cornerRadius={8} isAnimationActive={intro} animationDuration={1500} />
           <Tooltip content={<Tip unit="%" head={() => 'Served of requested'} />} />
         </RadialBarChart>
       </ResponsiveContainer>
@@ -225,7 +225,7 @@ export const ForecastBig = memo(function ForecastBig({ forecast, height = 280 }:
           <CartesianGrid stroke={GRID} vertical={false} />
           <XAxis dataKey="t" tick={AXIS} tickLine={false} axisLine={false} tickFormatter={(v: number) => `+${v}m`} />
           <YAxis tick={AXIS} tickLine={false} axisLine={false} />
-          <Tooltip content={<Tip head={(l) => `+${l} min ahead`} />} cursor={{ stroke: 'rgba(255,255,255,0.3)', strokeDasharray: '4 4' }} />
+          <Tooltip content={<Tip head={(l) => `+${l} min ahead`} />} cursor={{ stroke: 'rgb(var(--fg-rgb) / 0.3)', strokeDasharray: '4 4' }} />
           <Legend wrapperStyle={{ fontSize: 11, color: 'var(--c-muted)' }} iconType="plainline" />
           <Area type="monotone" dataKey="demand" name="Demand forecast" stroke="var(--c-accent)" strokeWidth={2.4} fill="url(#fb-demand)" isAnimationActive={intro} animationDuration={1700} />
           <Line type="monotone" dataKey="solar" name="Solar forecast" stroke="#f5b301" strokeWidth={2} strokeDasharray="5 4" dot={false} isAnimationActive={intro} animationDuration={1700} />

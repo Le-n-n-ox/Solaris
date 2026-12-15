@@ -63,7 +63,7 @@ function Bar({ label, display, pct, color }: BarProps) {
         <span className="text-[var(--c-muted)]">{label}</span>
         <span className="text-[var(--c-text)] tabular-nums">{display}</span>
       </div>
-      <div className="h-2 overflow-hidden rounded-full" style={{ background: 'rgba(255,255,255,0.08)' }}>
+      <div className="h-2 overflow-hidden rounded-full" style={{ background: 'rgb(var(--fg-rgb) / 0.08)' }}>
         <div
           className="h-full rounded-full transition-all duration-700 ease-out"
           style={{ width: `${clamped}%`, background: color }}
@@ -97,7 +97,7 @@ export function LiveEnergy({ solarW, soc, alloc, req, history, highlight }: Live
       <div className="mb-4 flex items-center gap-2">
         <Zap size={18} color="#f5b301" aria-hidden />
         <h2 className="font-display text-base font-semibold text-[var(--c-text)]">Live energy</h2>
-        <span className="font-body rounded border border-[rgba(255,255,255,0.12)] px-1.5 py-0.5 text-[10px] tracking-wider text-[var(--c-muted)] uppercase">
+        <span className="font-body rounded border border-[rgb(var(--fg-rgb) / 0.12)] px-1.5 py-0.5 text-[10px] tracking-wider text-[var(--c-muted)] uppercase">
           sim
         </span>
       </div>
@@ -106,8 +106,8 @@ export function LiveEnergy({ solarW, soc, alloc, req, history, highlight }: Live
         <div
           className="metric-tile rounded-xl p-3 transition-shadow"
           style={{
-            background: hotSolar ? 'rgba(245,179,1,0.10)' : 'rgba(255,255,255,0.03)',
-            border: `1px solid ${hotSolar ? 'rgba(245,179,1,0.65)' : 'rgba(255,255,255,0.08)'}`,
+            background: hotSolar ? 'rgba(245,179,1,0.10)' : 'rgb(var(--fg-rgb) / 0.03)',
+            border: `1px solid ${hotSolar ? 'rgba(245,179,1,0.65)' : 'rgb(var(--fg-rgb) / 0.08)'}`,
             boxShadow: hotSolar ? '0 0 0 1px rgba(245,179,1,0.5), 0 0 18px rgba(245,179,1,0.25)' : 'none',
           }}
         >
@@ -121,8 +121,8 @@ export function LiveEnergy({ solarW, soc, alloc, req, history, highlight }: Live
         <div
           className="metric-tile rounded-xl p-3 transition-shadow"
           style={{
-            background: hotBatt ? 'rgba(61,220,132,0.10)' : 'rgba(255,255,255,0.03)',
-            border: `1px solid ${hotBatt ? 'rgba(61,220,132,0.65)' : 'rgba(255,255,255,0.08)'}`,
+            background: hotBatt ? 'rgba(61,220,132,0.10)' : 'rgb(var(--fg-rgb) / 0.03)',
+            border: `1px solid ${hotBatt ? 'rgba(61,220,132,0.65)' : 'rgb(var(--fg-rgb) / 0.08)'}`,
             boxShadow: hotBatt ? '0 0 0 1px rgba(61,220,132,0.5), 0 0 18px rgba(61,220,132,0.25)' : 'none',
           }}
         >
@@ -173,7 +173,7 @@ export function LiveEnergy({ solarW, soc, alloc, req, history, highlight }: Live
                 tickLine={false}
                 tickFormatter={(v: number) => `${v >= 1000 ? `${v / 1000}k` : v}`}
               />
-              <Tooltip content={<ChartTip />} cursor={{ stroke: 'rgba(255,255,255,0.32)', strokeDasharray: '4 4' }} />
+              <Tooltip content={<ChartTip />} cursor={{ stroke: 'rgb(var(--fg-rgb) / 0.32)', strokeDasharray: '4 4' }} />
               <Area
                 type="monotone"
                 dataKey="solar"

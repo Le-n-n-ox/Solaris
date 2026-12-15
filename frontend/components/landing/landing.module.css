@@ -44,7 +44,7 @@
 
 .out {
   color: transparent;
-  -webkit-text-stroke: 1.5px rgba(233, 243, 228, 0.9);
+  -webkit-text-stroke: 1.5px rgb(var(--fg-rgb) / 0.9);
 }
 
 .lime {
@@ -568,7 +568,7 @@
 
 .selectBtn {
   appearance: none;
-  background: #0a1d12;
+  background: color-mix(in srgb, var(--c-panel) 88%, var(--c-accent));
 }
 
 .clock {
@@ -594,7 +594,7 @@
 .bar {
   height: 6px;
   border-radius: 3px;
-  background: rgba(255, 255, 255, 0.08);
+  background: rgb(var(--fg-rgb) / 0.08);
   overflow: hidden;
 }
 

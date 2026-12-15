@@ -226,7 +226,7 @@ export function ChargeCheckout({ onLocalSimulate, onPaid, compact }: ChargeCheck
             </div>
           </div>
         </div>
-        <dl className="grid grid-cols-2 gap-x-4 gap-y-1.5 rounded-xl border border-[var(--c-accent)]/15 bg-white/[0.03] p-3 text-xs">
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-1.5 rounded-xl border border-[var(--c-accent)]/15 bg-[rgb(var(--fg-rgb)/0.03)] p-3 text-xs">
           <dt className="text-[var(--c-muted)]">Reference</dt>
           <dd className="truncate text-right font-mono">{p.reference}</dd>
           <dt className="text-[var(--c-muted)]">Package</dt>
@@ -299,7 +299,7 @@ export function ChargeCheckout({ onLocalSimulate, onPaid, compact }: ChargeCheck
             className="flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-semibold"
             style={{
               color: cfg.tariff === 'solar' ? '#f5b301' : 'var(--c-muted)',
-              borderColor: cfg.tariff === 'solar' ? '#f5b30155' : 'rgba(255,255,255,0.15)',
+              borderColor: cfg.tariff === 'solar' ? '#f5b30155' : 'rgb(var(--fg-rgb) / 0.15)',
             }}
           >
             {cfg.tariff === 'solar' ? <Leaf size={11} aria-hidden /> : <Moon size={11} aria-hidden />}
@@ -312,8 +312,8 @@ export function ChargeCheckout({ onLocalSimulate, onPaid, compact }: ChargeCheck
         <div
           className="rounded-xl border px-3 py-2 text-xs leading-snug"
           style={{
-            borderColor: rec.kind === 'solar' ? '#3ddc8455' : rec.kind === 'peak' ? '#f5b30155' : 'rgba(255,255,255,0.1)',
-            background: rec.kind === 'solar' ? '#3ddc8412' : rec.kind === 'peak' ? '#f5b30112' : 'rgba(255,255,255,0.03)',
+            borderColor: rec.kind === 'solar' ? '#3ddc8455' : rec.kind === 'peak' ? '#f5b30155' : 'rgb(var(--fg-rgb) / 0.1)',
+            background: rec.kind === 'solar' ? '#3ddc8412' : rec.kind === 'peak' ? '#f5b30112' : 'rgb(var(--fg-rgb) / 0.03)',
           }}
         >
           <span className="font-semibold">Solaris recommends: </span>
@@ -345,7 +345,7 @@ export function ChargeCheckout({ onLocalSimulate, onPaid, compact }: ChargeCheck
       </div>
 
       {mpesaOn && cardOn && (
-        <div className="grid grid-cols-2 gap-1 rounded-full border border-[var(--c-accent)]/20 bg-black/30 p-1" role="tablist" aria-label="Payment method">
+        <div className="grid grid-cols-2 gap-1 rounded-full border border-[var(--c-accent)]/20 bg-[rgb(var(--fg-rgb)/0.05)] p-1" role="tablist" aria-label="Payment method">
           {([
             ['mpesa', 'M-Pesa prompt', <PhoneCall key="i" size={13} aria-hidden />],
             ['card', 'Card / checkout', <CreditCard key="i" size={13} aria-hidden />],
@@ -455,7 +455,7 @@ export function ChargeCheckout({ onLocalSimulate, onPaid, compact }: ChargeCheck
         </div>
       )}
       {backendDown && (
-        <div className="rounded-xl border border-[var(--c-accent)]/15 bg-white/[0.03] px-3 py-2 text-xs text-[var(--c-muted)]">
+        <div className="rounded-xl border border-[var(--c-accent)]/15 bg-[rgb(var(--fg-rgb)/0.03)] px-3 py-2 text-xs text-[var(--c-muted)]">
           Payment service offline — use the simulated payment for the demo.
         </div>
       )}

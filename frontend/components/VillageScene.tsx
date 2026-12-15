@@ -88,7 +88,7 @@ const MIN_DIST = 6;
 const MAX_DIST = 60;
 /** Slow drift: full orbit in ~2 min. */
 const AUTO_ROTATE_SPEED = 0.05;
-const DPR_RANGE: [number, number] = [1, 1.25];
+const DPR_RANGE: [number, number] = [1, 1.5];
 const CAMERA_PROPS = { position: CAM_HOME_POS, fov: 50, near: 0.5, far: 250 };
 const GL_PROPS = { antialias: false, powerPreference: 'high-performance' } as const;
 const TAG_ZINDEX: [number, number] = [20, 0];
@@ -1021,8 +1021,8 @@ const Dynamics = memo(function Dynamics() {
         color={0xffeecc}
         intensity={1}
         castShadow
-        shadow-mapSize-width={1024}
-        shadow-mapSize-height={1024}
+        shadow-mapSize-width={2048}
+        shadow-mapSize-height={2048}
         shadow-camera-left={-20}
         shadow-camera-right={20}
         shadow-camera-top={20}

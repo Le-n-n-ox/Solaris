@@ -81,7 +81,7 @@ function CallbackInner() {
           <p className="flex items-center gap-2 text-base font-semibold text-[var(--c-accent)]">
             <CheckCircle2 size={20} /> Paid ✓ — charging scheduled
           </p>
-          <dl className="grid grid-cols-2 gap-y-1.5 rounded-xl border border-[var(--c-accent)]/15 bg-white/[0.03] p-3 text-xs">
+          <dl className="grid grid-cols-2 gap-y-1.5 rounded-xl border border-[var(--c-accent)]/15 bg-[rgb(var(--fg-rgb)/0.03)] p-3 text-xs">
             <dt className="text-[var(--c-muted)]">Reference</dt>
             <dd className="truncate text-right font-mono">{view.payment.reference}</dd>
             <dt className="text-[var(--c-muted)]">Package</dt>
@@ -107,7 +107,7 @@ function CallbackInner() {
 
 export default function PaymentCallbackPage() {
   return (
-    <main className="font-body site-bg flex min-h-screen items-center justify-center p-4 text-white">
+    <main className="font-body site-bg flex min-h-screen items-center justify-center p-4 text-[var(--c-text)]">
       <Suspense fallback={<p className="text-sm text-[var(--c-muted)]">Loading…</p>}>
         <CallbackInner />
       </Suspense>

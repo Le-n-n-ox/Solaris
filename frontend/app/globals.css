@@ -1,7 +1,8 @@
 @import "tailwindcss";
 
-/* ---------- Site themes (data-theme on <html>; Forest is the default) ---------- */
+/* ---------- Site themes: data-theme (colour family) x data-mode (dark|light, resolved from Light/Dark/System) ---------- */
 :root {
+  color-scheme: dark;
   --c-bg: #04100a;
   --c-glow: #0d2c18;
   --c-panel: #08180f;
@@ -12,10 +13,12 @@
   --c-accent2: #5eead4;
   --bg-rgb: 4 16 10;
   --panel-rgb: 8 24 15;
+  --fg-rgb: 233 243 228;
   --accent-rgb: 200 245 66;
   --accent2-rgb: 94 234 212;
 }
 html[data-theme="forest"] {
+  color-scheme: dark;
   --c-bg: #04100a;
   --c-glow: #0d2c18;
   --c-panel: #08180f;
@@ -26,10 +29,12 @@ html[data-theme="forest"] {
   --c-accent2: #5eead4;
   --bg-rgb: 4 16 10;
   --panel-rgb: 8 24 15;
+  --fg-rgb: 233 243 228;
   --accent-rgb: 200 245 66;
   --accent2-rgb: 94 234 212;
 }
 html[data-theme="midnight"] {
+  color-scheme: dark;
   --c-bg: #060a18;
   --c-glow: #142049;
   --c-panel: #0b1226;
@@ -40,10 +45,12 @@ html[data-theme="midnight"] {
   --c-accent2: #a78bfa;
   --bg-rgb: 6 10 24;
   --panel-rgb: 11 18 38;
+  --fg-rgb: 230 236 255;
   --accent-rgb: 110 168 255;
   --accent2-rgb: 167 139 250;
 }
 html[data-theme="solar"] {
+  color-scheme: dark;
   --c-bg: #120c03;
   --c-glow: #35200a;
   --c-panel: #1a1206;
@@ -54,10 +61,12 @@ html[data-theme="solar"] {
   --c-accent2: #ff8a3d;
   --bg-rgb: 18 12 3;
   --panel-rgb: 26 18 6;
+  --fg-rgb: 251 241 222;
   --accent-rgb: 255 176 32;
   --accent2-rgb: 255 138 61;
 }
 html[data-theme="ocean"] {
+  color-scheme: dark;
   --c-bg: #03141a;
   --c-glow: #08394a;
   --c-panel: #06202a;
@@ -68,10 +77,12 @@ html[data-theme="ocean"] {
   --c-accent2: #5eead4;
   --bg-rgb: 3 20 26;
   --panel-rgb: 6 32 42;
+  --fg-rgb: 226 246 250;
   --accent-rgb: 53 211 255;
   --accent2-rgb: 94 234 212;
 }
 html[data-theme="dusk"] {
+  color-scheme: dark;
   --c-bg: #12060f;
   --c-glow: #3a1233;
   --c-panel: #1c0a18;
@@ -82,10 +93,12 @@ html[data-theme="dusk"] {
   --c-accent2: #ffb86b;
   --bg-rgb: 18 6 15;
   --panel-rgb: 28 10 24;
+  --fg-rgb: 251 232 245;
   --accent-rgb: 255 107 214;
   --accent2-rgb: 255 184 107;
 }
 html[data-theme="graphite"] {
+  color-scheme: dark;
   --c-bg: #0b0b0d;
   --c-glow: #23232b;
   --c-panel: #141418;
@@ -96,8 +109,110 @@ html[data-theme="graphite"] {
   --c-accent2: #9ad1ff;
   --bg-rgb: 11 11 13;
   --panel-rgb: 20 20 24;
+  --fg-rgb: 242 242 244;
   --accent-rgb: 245 197 24;
   --accent2-rgb: 154 209 255;
+}
+
+/* Light variants */
+html[data-theme="forest"][data-mode="light"] {
+  color-scheme: light;
+  --c-bg: #f1f7e9;
+  --c-glow: #dcebc4;
+  --c-panel: #ffffff;
+  --c-text: #10240f;
+  --c-muted: #4f654c;
+  --c-accent: #3d7a05;
+  --c-accent-hi: color-mix(in srgb, #3d7a05 82%, black);
+  --c-accent2: #0f766e;
+  --bg-rgb: 241 247 233;
+  --panel-rgb: 255 255 255;
+  --fg-rgb: 16 36 15;
+  --accent-rgb: 61 122 5;
+  --accent2-rgb: 15 118 110;
+}
+html[data-theme="midnight"][data-mode="light"] {
+  color-scheme: light;
+  --c-bg: #f1f4ff;
+  --c-glow: #d9e2ff;
+  --c-panel: #ffffff;
+  --c-text: #0f1733;
+  --c-muted: #525d7d;
+  --c-accent: #2457d6;
+  --c-accent-hi: color-mix(in srgb, #2457d6 82%, black);
+  --c-accent2: #6d3fd1;
+  --bg-rgb: 241 244 255;
+  --panel-rgb: 255 255 255;
+  --fg-rgb: 15 23 51;
+  --accent-rgb: 36 87 214;
+  --accent2-rgb: 109 63 209;
+}
+html[data-theme="solar"][data-mode="light"] {
+  color-scheme: light;
+  --c-bg: #fff7ea;
+  --c-glow: #ffe5bd;
+  --c-panel: #ffffff;
+  --c-text: #2a1a05;
+  --c-muted: #775f3d;
+  --c-accent: #b45309;
+  --c-accent-hi: color-mix(in srgb, #b45309 82%, black);
+  --c-accent2: #c2410c;
+  --bg-rgb: 255 247 234;
+  --panel-rgb: 255 255 255;
+  --fg-rgb: 42 26 5;
+  --accent-rgb: 180 83 9;
+  --accent2-rgb: 194 65 12;
+}
+html[data-theme="ocean"][data-mode="light"] {
+  color-scheme: light;
+  --c-bg: #eef8fb;
+  --c-glow: #cdeef6;
+  --c-panel: #ffffff;
+  --c-text: #072a36;
+  --c-muted: #40707c;
+  --c-accent: #0369a1;
+  --c-accent-hi: color-mix(in srgb, #0369a1 82%, black);
+  --c-accent2: #0f766e;
+  --bg-rgb: 238 248 251;
+  --panel-rgb: 255 255 255;
+  --fg-rgb: 7 42 54;
+  --accent-rgb: 3 105 161;
+  --accent2-rgb: 15 118 110;
+}
+html[data-theme="dusk"][data-mode="light"] {
+  color-scheme: light;
+  --c-bg: #fdf0f9;
+  --c-glow: #f8d6ed;
+  --c-panel: #ffffff;
+  --c-text: #2e0f27;
+  --c-muted: #774a6a;
+  --c-accent: #be1c8c;
+  --c-accent-hi: color-mix(in srgb, #be1c8c 82%, black);
+  --c-accent2: #b4530a;
+  --bg-rgb: 253 240 249;
+  --panel-rgb: 255 255 255;
+  --fg-rgb: 46 15 39;
+  --accent-rgb: 190 28 140;
+  --accent2-rgb: 180 83 10;
+}
+html[data-theme="graphite"][data-mode="light"] {
+  color-scheme: light;
+  --c-bg: #f4f4f6;
+  --c-glow: #e0e0e6;
+  --c-panel: #ffffff;
+  --c-text: #17171c;
+  --c-muted: #5b5b66;
+  --c-accent: #8a6700;
+  --c-accent-hi: color-mix(in srgb, #8a6700 82%, black);
+  --c-accent2: #255fa6;
+  --bg-rgb: 244 244 246;
+  --panel-rgb: 255 255 255;
+  --fg-rgb: 23 23 28;
+  --accent-rgb: 138 103 0;
+  --accent2-rgb: 37 95 166;
+}
+html[data-mode="light"]:not([data-theme]) {
+  color-scheme: light;
 }
 
 @theme {
@@ -117,14 +232,13 @@ html[data-theme="graphite"] {
 
 
 :root {
-  color-scheme: dark;
   --surface-panel: rgb(var(--panel-rgb) / 0.9);
-  --surface-panel-soft: rgba(255, 255, 255, 0.035);
+  --surface-panel-soft: rgb(var(--fg-rgb) / 0.035);
   --border-panel: rgb(var(--accent-rgb) / 0.12);
   --border-panel-hover: rgb(var(--accent-rgb) / 0.3);
   --text-primary: var(--c-text);
   --text-muted: var(--c-muted);
-  --chart-grid: rgba(255, 255, 255, 0.1);
+  --chart-grid: rgb(var(--fg-rgb) / 0.1);
 }
 
 html {
@@ -191,12 +305,12 @@ input:focus-visible {
   width: 6px;
 }
 .slim-scroll::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.14);
+  background: rgb(var(--fg-rgb) / 0.14);
   border-radius: 3px;
 }
 .slim-scroll {
   scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.14) transparent;
+  scrollbar-color: rgb(var(--fg-rgb) / 0.14) transparent;
 }
 
 /* Animatedar energy bars */
@@ -366,7 +480,7 @@ input:focus-visible {
   }
 }
 .shimmer {
-  background-image: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, 0.18) 50%, transparent 70%);
+  background-image: linear-gradient(100deg, transparent 30%, rgb(var(--fg-rgb) / 0.18) 50%, transparent 70%);
   background-size: 200% 100%;
   animation: shimmer-sweep 2.6s ease-in-out infinite;
 }
@@ -457,7 +571,7 @@ input:focus-visible {
 .pkg {
   position: relative;
   border: 1px solid rgb(var(--accent-rgb) / 0.14);
-  background: rgba(255, 255, 255, 0.025);
+  background: rgb(var(--fg-rgb) / 0.025);
   border-radius: 14px;
   transition:
     border-color 0.2s ease,

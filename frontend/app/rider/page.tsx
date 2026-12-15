@@ -51,7 +51,7 @@ export default function RiderPage() {
   const pct = ev && ev.ev.session_wh > 0 ? Math.min(100, (ev.ev.delivered_wh / ev.ev.session_wh) * 100) : 0;
 
   return (
-    <main className="font-body site-bg min-h-screen text-white">
+    <main className="font-body site-bg min-h-screen text-[var(--c-text)]">
       <div className="dashboard-page mx-auto flex w-full max-w-md flex-col gap-4 p-4">
         <header className="flex items-center gap-2.5">
           <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--c-accent)]/15">
@@ -75,7 +75,7 @@ export default function RiderPage() {
               <div className="text-base font-semibold" style={{ color: st.color }}>{st.label}</div>
               {ev.ev.active && (
                 <>
-                  <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-white/10">
+                  <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-[rgb(var(--fg-rgb)/0.1)]">
                     <div className="h-full rounded-full bg-gradient-to-r from-[var(--c-accent)] to-[var(--c-accent2)] transition-all duration-700" style={{ width: `${pct}%` }} />
                   </div>
                   <div className="mt-1.5 flex justify-between text-[11px] text-[var(--c-muted)] tabular-nums">

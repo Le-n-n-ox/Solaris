@@ -20,7 +20,7 @@ export const BatteryTank = memo(function BatteryTank({ soc, netW }: { soc: numbe
           </linearGradient>
         </defs>
         <rect x="42" y="3" width="36" height="9" rx="3" fill="rgb(var(--accent-rgb) / 0.4)" />
-        <rect x="14" y="12" width="92" height="116" rx="14" fill="rgba(255,255,255,0.04)" stroke="rgb(var(--accent-rgb) / 0.45)" strokeWidth="1.5" />
+        <rect x="14" y="12" width="92" height="116" rx="14" fill="rgb(var(--fg-rgb) / 0.04)" stroke="rgb(var(--accent-rgb) / 0.45)" strokeWidth="1.5" />
         <g clipPath="url(#tank-clip)">
           <g style={{ transform: `translateY(${top}px)`, transition: 'transform 1.2s cubic-bezier(0.22,1,0.36,1)' }}>
             <g className="wave-a">

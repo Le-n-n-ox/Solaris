@@ -19,12 +19,12 @@ export function ZoneBars({ req, alloc }: { req: ZoneRequest; alloc: Allocation }
           <XAxis dataKey="name" tick={{ fill: 'var(--c-muted)', fontSize: 11 }} axisLine={{ stroke: 'var(--chart-grid)' }} tickLine={false} />
           <YAxis tick={{ fill: 'var(--c-muted)', fontSize: 11 }} axisLine={false} tickLine={false} />
           <Tooltip
-            cursor={{ fill: 'rgba(255,255,255,0.05)' }}
-            contentStyle={{ background: 'rgb(var(--bg-rgb) / 0.97)', border: '1px solid rgba(255,255,255,0.16)', borderRadius: 12, fontSize: 12 }}
+            cursor={{ fill: 'rgb(var(--fg-rgb) / 0.05)' }}
+            contentStyle={{ background: 'rgb(var(--bg-rgb) / 0.97)', border: '1px solid rgb(var(--fg-rgb) / 0.16)', borderRadius: 12, fontSize: 12 }}
             formatter={(v) => `${String(v)} W`}
           />
           <Legend wrapperStyle={{ fontSize: 11, color: 'var(--c-muted)' }} />
-          <Bar dataKey="requested" name="Requested" fill="rgba(255,255,255,0.22)" radius={[6, 6, 0, 0]} animationDuration={700} />
+          <Bar dataKey="requested" name="Requested" fill="rgb(var(--fg-rgb) / 0.22)" radius={[6, 6, 0, 0]} animationDuration={700} />
           <Bar dataKey="served" name="Served" fill="#3ddc84" radius={[6, 6, 0, 0]} animationDuration={700} />
         </BarChart>
       </ResponsiveContainer>

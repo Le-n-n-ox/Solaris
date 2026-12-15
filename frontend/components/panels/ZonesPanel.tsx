@@ -37,7 +37,7 @@ export function ZonesPanel({ req, alloc, highlight }: ZonesPanelProps) {
       <div className="mb-4 flex items-center gap-2">
         <House size={18} color="#3ddc84" aria-hidden />
         <h2 className="font-display text-base font-semibold text-[var(--c-text)]">Community zones</h2>
-        <span className="font-body rounded border border-[rgba(255,255,255,0.12)] px-1.5 py-0.5 text-[10px] tracking-wider text-[var(--c-muted)] uppercase">
+        <span className="font-body rounded border border-[rgb(var(--fg-rgb) / 0.12)] px-1.5 py-0.5 text-[10px] tracking-wider text-[var(--c-muted)] uppercase">
           sim
         </span>
       </div>
@@ -54,8 +54,8 @@ export function ZonesPanel({ req, alloc, highlight }: ZonesPanelProps) {
               key={z.key}
               className="rounded-xl p-3 transition-shadow"
               style={{
-                background: hot ? `${z.color}14` : 'rgba(255,255,255,0.03)',
-                border: `1px solid ${hot ? `${z.color}aa` : 'rgba(255,255,255,0.08)'}`,
+                background: hot ? `${z.color}14` : 'rgb(var(--fg-rgb) / 0.03)',
+                border: `1px solid ${hot ? `${z.color}aa` : 'rgb(var(--fg-rgb) / 0.08)'}`,
                 boxShadow: hot ? `0 0 0 1px ${z.color}88, 0 0 18px ${z.color}44` : 'none',
               }}
             >
@@ -79,7 +79,7 @@ export function ZonesPanel({ req, alloc, highlight }: ZonesPanelProps) {
               <div className="font-body mt-0.5 text-[11px] text-[var(--c-muted)]">served / requested</div>
               <div
                 className="mt-2 h-2 overflow-hidden rounded-full"
-                style={{ background: 'rgba(255,255,255,0.08)' }}
+                style={{ background: 'rgb(var(--fg-rgb) / 0.08)' }}
               >
                 <div
                   className="h-full rounded-full transition-all duration-700 ease-out"

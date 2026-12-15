@@ -4,9 +4,15 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { BarChart3, Bike, Check, Home, House, Menu, Palette, Sun, X, Zap } from 'lucide-react';
+import { BarChart3, Bike, Check, Home, House, Menu, Monitor, Moon, Palette, Sun, SunMedium, X, Zap } from 'lucide-react';
 import { useTheme } from '@/components/ThemeProvider';
-import { THEMES } from '@/lib/themes';
+import { THEMES, type ModePref } from '@/lib/themes';
+
+const MODES: { id: ModePref; label: string; icon: typeof Sun }[] = [
+  { id: 'light', label: 'Light', icon: SunMedium },
+  { id: 'dark', label: 'Dark', icon: Moon },
+  { id: 'system', label: 'System', icon: Monitor },
+];
 
 const PAGES = [
   { href: '/', label: 'Home', hint: 'Project overview', icon: Home },
@@ -22,7 +28,7 @@ export function SiteMenu() {
   const [open, setOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
   const pathname = usePathname();
-  const { theme, setTheme } = useTheme();
+  const { theme, setTheme, mode, setMode, resolved } = useTheme();
 
   useEffect(() => setMounted(true), []);
   useEffect(() => setOpen(false), [pathname]);
@@ -81,7 +87,7 @@ export function SiteMenu() {
                       className={`menu-item flex items-center gap-3 rounded-xl border px-3 py-2.5 transition-colors ${
                         active
                           ? 'border-[var(--c-accent)] bg-[var(--c-accent)]/10'
-                          : 'border-transparent hover:border-[rgb(var(--accent-rgb)/0.3)] hover:bg-white/[0.04]'
+                          : 'border-transparent hover:border-[rgb(var(--accent-rgb)/0.3)] hover:bg-[rgb(var(--fg-rgb)/0.04)]'
                       }`}
                     >
                       <Icon size={17} className="text-[var(--c-accent)]" aria-hidden />
@@ -95,29 +101,53 @@ export function SiteMenu() {
               </nav>
 
               <div className="eyebrow-lime mb-2 flex items-center gap-1.5">
-                <Palette size={12} aria-hidden /> Theme
+                <SunMedium size={12} aria-hidden /> Appearance
               </div>
-              <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Colour theme">
-                {THEMES.map((t) => {
-                  const on = t.id === theme;
+              <div className="mb-6 grid grid-cols-3 gap-1 rounded-full border border-[rgb(var(--accent-rgb)/0.2)] bg-[rgb(var(--fg-rgb)/0.04)] p-1" role="radiogroup" aria-label="Light, dark or system appearance">
+                {MODES.map(({ id, label, icon: Icon }) => {
+                  const on = mode === id;
                   return (
                     <button
-                      key={t.id}
+                      key={id}
                       type="button"
                       role="radio"
                       aria-checked={on}
-                      onClick={() => setTheme(t.id)}
+                      onClick={() => setMode(id)}
+                      title={id === 'system' ? `Follow your device (currently ${resolved})` : label}
+                      className="flex items-center justify-center gap-1.5 rounded-full px-2 py-1.5 text-xs font-semibold transition-colors"
+                      style={{ background: on ? 'var(--c-accent)' : 'transparent', color: on ? 'var(--c-bg)' : 'var(--c-muted)' }}
+                    >
+                      <Icon size={13} aria-hidden /> {label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="eyebrow-lime mb-2 flex items-center gap-1.5">
+                <Palette size={12} aria-hidden /> Theme
+              </div>
+              <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Colour theme">
+                {THEMES.map((tt) => {
+                  const t = resolved === 'light' ? { ...tt, ...tt.light } : tt;
+                  const on = tt.id === theme;
+                  return (
+                    <button
+                      key={tt.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={on}
+                      onClick={() => setTheme(tt.id)}
                       className="pkg flex items-center gap-2.5 p-2.5 text-left"
                     >
                       <span
-                        className="relative h-9 w-9 shrink-0 overflow-hidden rounded-lg border border-white/15"
+                        className="relative h-9 w-9 shrink-0 overflow-hidden rounded-lg border border-[rgb(var(--fg-rgb)/0.15)]"
                         style={{ background: `linear-gradient(135deg, ${t.bg} 0 50%, ${t.panel} 50% 100%)` }}
                         aria-hidden
                       >
                         <span className="absolute right-1 bottom-1 h-3 w-3 rounded-full" style={{ background: t.accent }} />
                         <span className="absolute top-1 left-1 h-2 w-2 rounded-full" style={{ background: t.accent2 }} />
                       </span>
-                      <span className="flex-1 text-xs font-semibold text-[var(--c-text)]">{t.label}</span>
+                      <span className="flex-1 text-xs font-semibold text-[var(--c-text)]">{tt.label}</span>
                       {on && <Check size={14} className="pop-check text-[var(--c-accent)]" aria-hidden />}
                     </button>
                   );

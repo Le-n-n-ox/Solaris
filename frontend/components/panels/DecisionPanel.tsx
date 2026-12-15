@@ -26,7 +26,7 @@ export function DecisionPanel({ latest, history, ai }: DecisionPanelProps) {
       <div className="mb-4 flex items-center gap-2">
         <Sparkles size={18} color="#f5b301" aria-hidden />
         <h2 className="font-display text-base font-semibold text-[var(--c-text)]">Decision</h2>
-        <span className="font-body rounded border border-[rgba(255,255,255,0.12)] px-1.5 py-0.5 text-[10px] tracking-wider text-[var(--c-muted)] uppercase">
+        <span className="font-body rounded border border-[rgb(var(--fg-rgb) / 0.12)] px-1.5 py-0.5 text-[10px] tracking-wider text-[var(--c-muted)] uppercase">
           sim
         </span>
       </div>
@@ -74,7 +74,7 @@ export function DecisionPanel({ latest, history, ai }: DecisionPanelProps) {
           <div className="font-display mt-1 text-base font-semibold text-[var(--c-text)]">{ai.headline}</div>
           <div className="font-body mt-1 text-sm text-[var(--c-text)]">{ai.reason}</div>
           {latest !== null && (
-            <div className="font-body mt-2 border-t border-[rgba(255,255,255,0.08)] pt-2 text-xs text-[var(--c-muted)]">
+            <div className="font-body mt-2 border-t border-[rgb(var(--fg-rgb) / 0.08)] pt-2 text-xs text-[var(--c-muted)]">
               Rule reason: {latest.reason}
             </div>
           )}
@@ -92,7 +92,7 @@ export function DecisionPanel({ latest, history, ai }: DecisionPanelProps) {
             <li
               key={`${d.t}-${i}`}
               className="flex items-center gap-2 rounded-lg px-3 py-2"
-              style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)' }}
+              style={{ background: 'rgb(var(--fg-rgb) / 0.03)', border: '1px solid rgb(var(--fg-rgb) / 0.06)' }}
             >
               <span className="font-body shrink-0 text-xs text-[var(--c-muted)] tabular-nums">{fmtClock(d.t)}</span>
               <ChevronRight size={14} color="var(--c-muted)" className="shrink-0" aria-hidden />

@@ -33,7 +33,7 @@ export function AlertsPanel({ alerts }: AlertsPanelProps) {
       <div className="mb-4 flex items-center gap-2">
         <ShieldAlert size={18} color="#f5b301" aria-hidden />
         <h2 className="font-display text-base font-semibold text-[var(--c-text)]">Alerts</h2>
-        <span className="font-body rounded border border-[rgba(255,255,255,0.12)] px-1.5 py-0.5 text-[10px] tracking-wider text-[var(--c-muted)] uppercase">
+        <span className="font-body rounded border border-[rgb(var(--fg-rgb) / 0.12)] px-1.5 py-0.5 text-[10px] tracking-wider text-[var(--c-muted)] uppercase">
           sim
         </span>
         {alerts.length > 0 && (
@@ -55,8 +55,8 @@ export function AlertsPanel({ alerts }: AlertsPanelProps) {
               key={a.id}
               className="flex items-start gap-2.5 rounded-xl p-3"
               style={{
-                background: 'rgba(255,255,255,0.03)',
-                border: '1px solid rgba(255,255,255,0.08)',
+                background: 'rgb(var(--fg-rgb) / 0.03)',
+                border: '1px solid rgb(var(--fg-rgb) / 0.08)',
                 borderLeft: `3px solid ${LEVEL_COLOR[a.level]}`,
               }}
             >

@@ -43,7 +43,7 @@ function fmtClock(timeHrs: number): string {
 
 function Kbd({ children }: { children: string }) {
   return (
-    <kbd className="hidden rounded border border-white/15 bg-white/5 px-1 text-[10px] text-[var(--c-muted)] md:inline">
+    <kbd className="hidden rounded border border-[rgb(var(--fg-rgb)/0.15)] bg-[rgb(var(--fg-rgb)/0.05)] px-1 text-[10px] text-[var(--c-muted)] md:inline">
       {children}
     </kbd>
   );
@@ -126,7 +126,7 @@ export function DashboardFrame({ children }: { children: ReactNode }) {
   return (
     <div className="dashboard-shell min-h-screen">
       {!s.chromeHidden && !presentation && (
-        <header className="dashboard-header sticky top-0 z-40 border-b border-white/[0.08]">
+        <header className="dashboard-header sticky top-0 z-40 border-b border-[rgb(var(--fg-rgb)/0.08)]">
           <div className="mx-auto flex max-w-[1680px] flex-wrap items-center gap-3 px-4 py-3 sm:px-6 lg:px-8">
             <Link href="/" title="Back to project overview" className="flex shrink-0 items-center gap-2.5 rounded-xl focus-visible:outline">
               <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--c-accent)]/15 text-[var(--c-accent)]">
@@ -139,7 +139,7 @@ export function DashboardFrame({ children }: { children: ReactNode }) {
             </Link>
 
             <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
-              <span className="rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-xs font-medium tabular-nums text-[var(--c-text)]">
+              <span className="rounded-lg border border-[rgb(var(--fg-rgb)/0.1)] bg-[rgb(var(--fg-rgb)/0.04)] px-2.5 py-1.5 text-xs font-medium tabular-nums text-[var(--c-text)]">
                 {fmtClock(s.snap.timeHrs)}
               </span>
               <span className="rounded-lg border border-[var(--c-accent)]/30 bg-[var(--c-accent)]/10 px-2.5 py-1.5 text-[10px] font-bold tracking-wide text-[var(--c-accent)]">
@@ -148,7 +148,7 @@ export function DashboardFrame({ children }: { children: ReactNode }) {
               <span className={`hidden items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-medium sm:flex ${
                 s.backendMode === 'live'
                   ? 'border-[#3ddc84]/30 bg-[#3ddc84]/10 text-[#3ddc84]'
-                  : 'border-white/10 bg-white/[0.04] text-[var(--c-muted)]'
+                  : 'border-[rgb(var(--fg-rgb)/0.1)] bg-[rgb(var(--fg-rgb)/0.04)] text-[var(--c-muted)]'
               }`}>
                 <span className={`live-dot h-1.5 w-1.5 rounded-full ${s.backendMode === 'live' ? 'bg-[#3ddc84]' : 'bg-[var(--c-muted)]'}`} />
                 {s.backendMode === 'live' ? 'Backend connected' : 'Offline simulation'}
@@ -165,8 +165,8 @@ export function DashboardFrame({ children }: { children: ReactNode }) {
                     aria-current={active ? 'page' : undefined}
                     className={`flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold transition-colors sm:px-4 ${
                       active
-                        ? 'bg-white/10 text-white shadow-[inset_0_-2px_0_var(--c-accent)]'
-                        : 'text-[var(--c-muted)] hover:bg-white/[0.05] hover:text-white'
+                        ? 'bg-[rgb(var(--fg-rgb)/0.1)] text-[var(--c-text)] shadow-[inset_0_-2px_0_var(--c-accent)]'
+                        : 'text-[var(--c-muted)] hover:bg-[rgb(var(--fg-rgb)/0.05)] hover:text-[var(--c-text)]'
                     }`}
                   >
                     <Icon size={15} aria-hidden />
@@ -182,7 +182,7 @@ export function DashboardFrame({ children }: { children: ReactNode }) {
                 onClick={() => s.triggerScenario('lowbattery')}
                 title="Run low-battery drill"
                 aria-label="Run low-battery drill"
-                className="rounded-lg border border-white/10 bg-white/[0.04] p-2 text-[var(--c-muted)] transition-colors hover:border-[#ff5d5d]/50 hover:text-[#ff5d5d]"
+                className="rounded-lg border border-[rgb(var(--fg-rgb)/0.1)] bg-[rgb(var(--fg-rgb)/0.04)] p-2 text-[var(--c-muted)] transition-colors hover:border-[#ff5d5d]/50 hover:text-[#ff5d5d]"
               >
                 <BatteryWarning size={16} aria-hidden />
               </button>
@@ -190,7 +190,7 @@ export function DashboardFrame({ children }: { children: ReactNode }) {
                 type="button"
                 onClick={() => setShowAsk(true)}
                 title="Ask Solaris (A)"
-                className="flex items-center gap-2 rounded-lg border border-[#35d3ff]/25 bg-[#35d3ff]/[0.08] px-3 py-2 text-xs font-semibold text-[#35d3ff] transition-colors hover:bg-[#35d3ff]/15"
+                className="flex items-center gap-2 rounded-lg border border-[#35d3ff]/25 bg-[#35d3ff]/[0.08] px-3 py-2 text-xs font-semibold text-[color-mix(in_srgb,#35d3ff_50%,var(--c-text))] transition-colors hover:bg-[#35d3ff]/15"
               >
                 <MessageCircleQuestion size={15} aria-hidden />
                 <span className="hidden sm:inline">Ask Solaris</span>
@@ -210,7 +210,7 @@ export function DashboardFrame({ children }: { children: ReactNode }) {
                 onClick={() => setPresentation(true)}
                 title="Presentation mode (P)"
                 aria-label="Enter presentation mode"
-                className="rounded-lg border border-white/10 bg-white/[0.04] p-2 text-[var(--c-muted)] transition-colors hover:bg-white/10 hover:text-white"
+                className="rounded-lg border border-[rgb(var(--fg-rgb)/0.1)] bg-[rgb(var(--fg-rgb)/0.04)] p-2 text-[var(--c-muted)] transition-colors hover:bg-[rgb(var(--fg-rgb)/0.1)] hover:text-[var(--c-text)]"
               >
                 <Presentation size={16} aria-hidden />
               </button>
@@ -223,7 +223,7 @@ export function DashboardFrame({ children }: { children: ReactNode }) {
             <span className="hidden text-xs text-[var(--c-muted)] sm:inline">{page.description}</span>
             <span className="ml-auto flex items-center gap-1 text-[10px] text-[var(--c-muted)]">
               {LANG_LABEL[s.lang]}
-              <button type="button" onClick={s.cycleLang} className="rounded px-1.5 py-0.5 text-[var(--c-muted)] hover:bg-white/10" title="Change narration language (L)">Change</button>
+              <button type="button" onClick={s.cycleLang} className="rounded px-1.5 py-0.5 text-[var(--c-muted)] hover:bg-[rgb(var(--fg-rgb)/0.1)]" title="Change narration language (L)">Change</button>
             </span>
           </div>
         </header>
@@ -238,10 +238,10 @@ export function DashboardFrame({ children }: { children: ReactNode }) {
       {!s.chromeHidden && !presentation && (
         <div className="dashboard-dock fixed inset-x-0 bottom-0 z-30 px-3 pt-8 pb-3 sm:px-5 sm:pb-4">
           <div className="mx-auto max-w-[1080px] space-y-2">
-            <div className="rounded-lg border border-white/[0.08] bg-[var(--c-panel)]/95 px-3 py-1.5 text-center text-xs text-[var(--c-text)] shadow-lg">
+            <div className="rounded-lg border border-[rgb(var(--fg-rgb)/0.08)] bg-[var(--c-panel)]/95 px-3 py-1.5 text-center text-xs text-[var(--c-text)] shadow-lg">
               {s.caption}
             </div>
-            <div className="rounded-xl border border-white/[0.08] bg-[var(--c-panel)]/95 px-3 pt-2 pb-1 shadow-lg">
+            <div className="rounded-xl border border-[rgb(var(--fg-rgb)/0.08)] bg-[var(--c-panel)]/95 px-3 pt-2 pb-1 shadow-lg">
               <div className="mb-1 flex items-center gap-3">
                 <span className="w-16 shrink-0 text-[10px] text-[var(--c-muted)] tabular-nums">{fmtClock(s.snap.timeHrs)} sim</span>
                 <input
@@ -285,14 +285,14 @@ export function DashboardFrame({ children }: { children: ReactNode }) {
         <button
           type="button"
           onClick={() => setPresentation(false)}
-          className="fixed top-4 right-4 z-50 rounded-xl border border-white/15 bg-[var(--c-panel)]/95 px-4 py-2 text-xs font-semibold text-white shadow-lg"
+          className="fixed top-4 right-4 z-50 rounded-xl border border-[rgb(var(--fg-rgb)/0.15)] bg-[var(--c-panel)]/95 px-4 py-2 text-xs font-semibold text-[var(--c-text)] shadow-lg"
         >
           Exit presentation <Kbd>P</Kbd>
         </button>
       )}
 
       {s.chromeHidden && (
-        <div className="fixed inset-x-0 bottom-8 z-40 mx-auto w-fit max-w-[85%] rounded-xl border border-white/10 bg-[var(--c-panel)]/95 px-5 py-2.5 text-center text-sm text-white shadow-lg">
+        <div className="fixed inset-x-0 bottom-8 z-40 mx-auto w-fit max-w-[85%] rounded-xl border border-[rgb(var(--fg-rgb)/0.1)] bg-[var(--c-panel)]/95 px-5 py-2.5 text-center text-sm text-[var(--c-text)] shadow-lg">
           {s.caption}
         </div>
       )}

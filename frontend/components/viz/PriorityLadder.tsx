@@ -30,7 +30,7 @@ export const PriorityLadder = memo(function PriorityLadder({ req, alloc, highlig
             style={{
               ['--i' as string]: i,
               borderColor: hot ? color : 'rgb(var(--accent-rgb) / 0.12)',
-              background: hot ? `${color}14` : 'rgba(255,255,255,0.025)',
+              background: hot ? `${color}14` : 'rgb(var(--fg-rgb) / 0.025)',
               boxShadow: hot ? `0 0 0 1px ${color}77, 0 0 22px ${color}33` : 'none',
             }}
           >
@@ -47,14 +47,14 @@ export const PriorityLadder = memo(function PriorityLadder({ req, alloc, highlig
               </span>
               <span
                 className={`flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px] font-semibold ${short && !idle ? 'pulse-soft' : ''}`}
-                style={{ background: idle ? 'rgba(255,255,255,0.06)' : short ? '#f5b30122' : '#3ddc8422', color: idle ? 'var(--c-muted)' : short ? '#f5b301' : '#3ddc84' }}
+                style={{ background: idle ? 'rgb(var(--fg-rgb) / 0.06)' : short ? '#f5b30122' : '#3ddc8422', color: idle ? 'var(--c-muted)' : short ? '#f5b301' : '#3ddc84' }}
               >
                 <span className="h-1.5 w-1.5 rounded-full" style={{ background: 'currentColor' }} />
                 {status}
               </span>
             </div>
-            <div className="relative h-2.5 overflow-hidden rounded-full bg-white/[0.07]">
-              {short && !idle && <div className="absolute inset-0 opacity-40" style={{ background: 'repeating-linear-gradient(45deg, transparent 0 5px, rgba(255,255,255,0.18) 5px 7px)' }} />}
+            <div className="relative h-2.5 overflow-hidden rounded-full bg-[rgb(var(--fg-rgb)/0.07)]">
+              {short && !idle && <div className="absolute inset-0 opacity-40" style={{ background: 'repeating-linear-gradient(45deg, transparent 0 5px, rgb(var(--fg-rgb) / 0.18) 5px 7px)' }} />}
               <div className="relative h-full rounded-full transition-[width] duration-700 ease-out" style={{ width: `${pct}%`, background: `linear-gradient(90deg, ${color}88, ${color})`, boxShadow: `0 0 14px ${color}77` }} />
             </div>
             <div className="mt-1 flex justify-between text-[11px] text-[var(--c-muted)] tabular-nums">

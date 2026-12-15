@@ -28,7 +28,7 @@ export function Gauge({ value, color, label, sub, size = 132 }: Props) {
             </feMerge>
           </filter>
         </defs>
-        <circle cx="60" cy="60" r={r} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="9" />
+        <circle cx="60" cy="60" r={r} fill="none" stroke="rgb(var(--fg-rgb) / 0.08)" strokeWidth="9" />
         <circle
           cx="60"
           cy="60"

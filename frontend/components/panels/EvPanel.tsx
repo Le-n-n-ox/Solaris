@@ -34,14 +34,14 @@ export function EvPanel({ status, powerW, solarSharePct, etaMin, sessionKwh, hig
     <section
       className="panel-surface rounded-2xl p-4 transition-shadow sm:p-5"
       style={{
-        border: `1px solid ${hot ? 'rgba(53,211,255,0.65)' : 'rgba(255,255,255,0.08)'}`,
+        border: `1px solid ${hot ? 'rgba(53,211,255,0.65)' : 'rgb(var(--fg-rgb) / 0.08)'}`,
         boxShadow: hot ? '0 0 0 1px rgba(53,211,255,0.5), 0 0 18px rgba(53,211,255,0.25)' : 'none',
       }}
     >
       <div className="mb-4 flex items-center gap-2">
         <PlugZap size={18} color="#35d3ff" aria-hidden />
         <h2 className="font-display text-base font-semibold text-[var(--c-text)]">EV charging</h2>
-        <span className="font-body rounded border border-[rgba(255,255,255,0.12)] px-1.5 py-0.5 text-[10px] tracking-wider text-[var(--c-muted)] uppercase">
+        <span className="font-body rounded border border-[rgb(var(--fg-rgb) / 0.12)] px-1.5 py-0.5 text-[10px] tracking-wider text-[var(--c-muted)] uppercase">
           sim
         </span>
         <span
@@ -94,7 +94,7 @@ export function EvPanel({ status, powerW, solarSharePct, etaMin, sessionKwh, hig
           <Leaf size={13} color="#3ddc84" aria-hidden /> Solar share of charge
           <span className="ml-auto text-[var(--c-text)] tabular-nums">{solarClamped.toFixed(0)} %</span>
         </div>
-        <div className="h-2 overflow-hidden rounded-full" style={{ background: 'rgba(255,255,255,0.08)' }}>
+        <div className="h-2 overflow-hidden rounded-full" style={{ background: 'rgb(var(--fg-rgb) / 0.08)' }}>
           <div
             className="h-full rounded-full transition-all duration-700 ease-out"
             style={{ width: `${solarClamped}%`, background: 'linear-gradient(90deg,#f5b301,#3ddc84)' }}

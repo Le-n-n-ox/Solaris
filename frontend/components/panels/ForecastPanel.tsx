@@ -63,7 +63,7 @@ export function ForecastPanel({ forecast, mae, mape, modelName }: ForecastPanelP
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <Activity size={18} color="#35d3ff" aria-hidden />
         <h2 className="font-display text-base font-semibold text-[var(--c-text)]">AI forecast</h2>
-        <span className="font-body rounded border border-[rgba(255,255,255,0.12)] px-1.5 py-0.5 text-[10px] tracking-wider text-[var(--c-muted)] uppercase">
+        <span className="font-body rounded border border-[rgb(var(--fg-rgb) / 0.12)] px-1.5 py-0.5 text-[10px] tracking-wider text-[var(--c-muted)] uppercase">
           sim
         </span>
         <span className="font-body ml-auto text-xs text-[var(--c-muted)]">{modelName}</span>
@@ -110,7 +110,7 @@ export function ForecastPanel({ forecast, mae, mape, modelName }: ForecastPanelP
               tickLine={false}
               tickFormatter={(v: number) => `${v >= 1000 ? `${v / 1000}k` : v}`}
             />
-            <Tooltip content={<ChartTip />} cursor={{ stroke: 'rgba(255,255,255,0.32)', strokeDasharray: '4 4' }} />
+            <Tooltip content={<ChartTip />} cursor={{ stroke: 'rgb(var(--fg-rgb) / 0.32)', strokeDasharray: '4 4' }} />
             <Line type="monotone" dataKey="demand" name="Demand" stroke="#3ddc84" strokeWidth={2.25} dot={false} activeDot={{ r: 4, strokeWidth: 0 }} isAnimationActive={false} />
             <Line
               type="monotone"

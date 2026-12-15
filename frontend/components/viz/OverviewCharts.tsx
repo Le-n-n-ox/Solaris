@@ -100,7 +100,7 @@ export const CommunityRise = memo(function CommunityRise({ req, alloc }: { req: 
             <span className="font-display text-xs font-semibold text-[var(--c-text)]">
               <AnimatedNumber value={pct} />%
             </span>
-            <div className="relative w-full max-w-[44px] flex-1 overflow-hidden rounded-t-xl bg-white/[0.06]">
+            <div className="relative w-full max-w-[44px] flex-1 overflow-hidden rounded-t-xl bg-[rgb(var(--fg-rgb)/0.06)]">
               <div
                 className="rise-bar absolute inset-x-0 bottom-0 rounded-t-xl"
                 style={{
@@ -168,11 +168,11 @@ export const VersusBars = memo(function VersusBars({
           </div>
           {([
             ['Solaris', r.s, 'linear-gradient(90deg, var(--c-accent2), var(--c-accent))'],
-            ['Unmanaged', r.b, 'rgba(255,255,255,0.28)'],
+            ['Unmanaged', r.b, 'rgb(var(--fg-rgb) / 0.28)'],
           ] as const).map(([name, v, bg], j) => (
             <div key={name} className="mb-1 flex items-center gap-2">
               <span className="w-[62px] shrink-0 text-[9px] tracking-wide text-[var(--c-muted)] uppercase">{name}</span>
-              <div className="h-2 flex-1 overflow-hidden rounded-full bg-white/[0.07]">
+              <div className="h-2 flex-1 overflow-hidden rounded-full bg-[rgb(var(--fg-rgb)/0.07)]">
                 <div
                   className="grow-bar h-full rounded-full"
                   style={{ width: `${Math.max(2, Math.min(100, (v / r.max) * 100))}%`, background: bg, ['--i' as string]: i * 2 + j }}

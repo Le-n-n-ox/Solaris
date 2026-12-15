@@ -60,7 +60,7 @@ export default function OverviewPage(): React.JSX.Element {
         <Reveal i={0} className="order-1 lg:order-2 lg:[&>div]:h-full">
           <div className="panel-surface relative h-[52vh] min-h-[340px] overflow-hidden rounded-3xl lg:h-full lg:min-h-[560px]">
             <VillageScene snap={s.snap} autoRotate={s.autoRotate && !s.tourRunning} camGoal={s.camGoal} onFocus={s.focusOn} />
-            <span className="font-body pointer-events-none absolute top-3 left-3 rounded-md border border-white/10 bg-black/55 px-2 py-1 text-[11px] text-[var(--c-text)] backdrop-blur-md">
+            <span className="font-body pointer-events-none absolute top-3 left-3 rounded-md border border-[rgb(var(--fg-rgb)/0.1)] bg-black/55 px-2 py-1 text-[11px] text-[#e9f3e4] backdrop-blur-md">
               Drag to orbit · click a building to focus
             </span>
           </div>
@@ -69,7 +69,7 @@ export default function OverviewPage(): React.JSX.Element {
         {/* Left: Energy + Community */}
         <div className="order-2 grid gap-4 sm:grid-cols-2 lg:order-1 lg:flex lg:flex-col">
           <Reveal i={1} className="flex lg:flex-1 [&>a]:w-full">
-            <ChartCard href="/simulation/energy" eyebrow="Energy" title="Solar vs load" stat={<span className="font-display text-sm font-semibold text-[#f5b301]"><AnimatedNumber value={s.snap.solarW} /> W</span>}>
+            <ChartCard href="/simulation/energy" eyebrow="Energy" title="Solar vs load" stat={<span className="font-display text-sm font-semibold text-[color-mix(in_srgb,#f5b301_60%,var(--c-text))]"><AnimatedNumber value={s.snap.solarW} /> W</span>}>
               <EnergyMini history={history} />
             </ChartCard>
           </Reveal>

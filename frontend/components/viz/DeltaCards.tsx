@@ -26,10 +26,10 @@ export const DeltaCards = memo(function DeltaCards({ solaris, baseline }: { sola
         const Icon = same ? Minus : diff > 0 ? ArrowUpRight : ArrowDownRight;
         const top = Math.max(s, b, 1e-6);
         return (
-          <div key={d.label} className="reveal rounded-2xl border border-[rgb(var(--accent-rgb)/0.12)] bg-white/[0.025] p-3.5" style={{ ['--i' as string]: i }}>
+          <div key={d.label} className="reveal rounded-2xl border border-[rgb(var(--accent-rgb)/0.12)] bg-[rgb(var(--fg-rgb)/0.025)] p-3.5" style={{ ['--i' as string]: i }}>
             <div className="mb-2 flex items-center justify-between gap-2">
               <span className="text-xs text-[var(--c-muted)]">{d.label}</span>
-              <span className="flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-bold" style={{ color, background: same ? 'rgba(255,255,255,0.06)' : `${color}22` }}>
+              <span className="flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-bold" style={{ color, background: same ? 'rgb(var(--fg-rgb) / 0.06)' : `${color}22` }}>
                 <Icon size={12} aria-hidden /> {same ? 'same' : better ? 'better' : 'worse'}
               </span>
             </div>
@@ -40,11 +40,11 @@ export const DeltaCards = memo(function DeltaCards({ solaris, baseline }: { sola
             </div>
             {([
               ['Solaris', s, 'linear-gradient(90deg, var(--c-accent2), var(--c-accent))'],
-              ['Unmanaged', b, 'rgba(255,255,255,0.3)'],
+              ['Unmanaged', b, 'rgb(var(--fg-rgb) / 0.3)'],
             ] as const).map(([n, v, bg], j) => (
               <div key={n} className="mt-1.5 flex items-center gap-2">
                 <span className="w-[58px] shrink-0 text-[9px] tracking-wide text-[var(--c-muted)] uppercase">{n}</span>
-                <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/[0.07]">
+                <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[rgb(var(--fg-rgb)/0.07)]">
                   <div className="grow-bar h-full rounded-full" style={{ width: `${Math.max(2, (v / top) * 100)}%`, background: bg, ['--i' as string]: i + j }} />
                 </div>
               </div>

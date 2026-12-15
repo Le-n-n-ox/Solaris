@@ -19,12 +19,12 @@ function Ledger({ data }: { data: PaymentList | null }) {
   return (
     <div className="flex flex-col gap-3">
       <div className="grid grid-cols-2 gap-2">
-        <div className="rounded-xl border border-[var(--c-accent)]/15 bg-white/[0.03] p-3">
+        <div className="rounded-xl border border-[var(--c-accent)]/15 bg-[rgb(var(--fg-rgb)/0.03)] p-3">
           <div className="text-[11px] text-[var(--c-muted)]">Charging revenue (test)</div>
           <div className="font-display text-lg font-bold tabular-nums text-[var(--c-accent)]">{kes(t.paid_kes)}</div>
           <div className="text-[10px] text-[var(--c-muted)]">{t.paid_count} payments · {t.paid_kwh} kWh</div>
         </div>
-        <div className="rounded-xl border border-[var(--c-accent)]/15 bg-white/[0.03] p-3">
+        <div className="rounded-xl border border-[var(--c-accent)]/15 bg-[rgb(var(--fg-rgb)/0.03)] p-3">
           <div className="text-[11px] text-[var(--c-muted)]">Simulated (offline demo)</div>
           <div className="font-display text-lg font-bold tabular-nums text-[var(--c-accent2)]">{kes(t.simulated_kes)}</div>
           <div className="text-[10px] text-[var(--c-muted)]">{t.simulated_count} payments · not real</div>
@@ -35,7 +35,7 @@ function Ledger({ data }: { data: PaymentList | null }) {
         {data.payments.map((p) => {
           const st = STATUS_STYLE[p.status];
           return (
-            <li key={p.reference} className="flex items-center gap-2 rounded-lg border border-white/5 bg-white/[0.02] px-2.5 py-1.5 text-xs">
+            <li key={p.reference} className="flex items-center gap-2 rounded-lg border border-[rgb(var(--fg-rgb)/0.05)] bg-[rgb(var(--fg-rgb)/0.02)] px-2.5 py-1.5 text-xs">
               <span className="w-11 text-[var(--c-muted)] tabular-nums">{fmtTime(p.ts_paid ?? p.ts_created)}</span>
               <span className="flex-1 truncate">{p.package_label} · {p.kwh} kWh</span>
               <span className="tabular-nums">{kes(p.amount_kes)}</span>
@@ -86,7 +86,7 @@ export function PaymentsDialog({ open, onClose, onLocalSimulate }: { open: boole
         </div>
         <div className="grid gap-6 lg:grid-cols-[1.15fr_1fr]">
           <ChargeCheckout onLocalSimulate={onLocalSimulate} onPaid={() => void refresh()} />
-          <div className="rounded-2xl border border-[var(--c-accent)]/12 bg-black/20 p-4">
+          <div className="rounded-2xl border border-[var(--c-accent)]/12 bg-[rgb(var(--fg-rgb)/0.04)] p-4">
             <h3 className="eyebrow-lime mb-3 flex items-center gap-1.5">
               <Receipt size={13} aria-hidden /> Operator ledger
             </h3>
