@@ -48,6 +48,7 @@ import type { SimSnapshot } from './scene/types';
 import { Savanna } from './scene/Savanna';
 import { Signs } from './scene/Signs';
 import { OFF, S } from './scene/layout';
+import { BatteryHut, ClinicDressing } from './scene/Props';
 
 export type CamGoal = {
   pos: [number, number, number];
@@ -386,11 +387,8 @@ const StaticWorld = memo(function StaticWorld({ onFocus }: { onFocus: (key: Focu
       </Instances>
       </group>
       <group position={OFF.battery}>
-      {/* Battery hut shell (the glowing charge bar lives in Dynamics). */}
-      <mesh position={[-8, 1.1, 4]} castShadow receiveShadow>
-        <boxGeometry args={[1.8, 2.2, 1.4]} />
-        <meshStandardMaterial color={0x90a4ae} transparent opacity={0.25} roughness={0.4} />
-      </mesh>
+      {/* Battery hut + white rack cabinet (the glowing charge bar lives in Dynamics). */}
+      <BatteryHut />
       </group>
       {/* ESP32 hub box (the blinking LED lives in HubLed). */}
       <mesh position={[0, 0.3, 0]} castShadow receiveShadow>
@@ -438,6 +436,8 @@ const StaticWorld = memo(function StaticWorld({ onFocus }: { onFocus: (key: Focu
           </mesh>
         )),
       )}
+      {/* Blue band, veranda floor, doors, benches, banana plants, thatched hut. */}
+      <ClinicDressing />
       {/* Water tank on a stand (the doc mentions water pumping). */}
       {[-0.5, 0.5].map((dx) =>
         [-0.5, 0.5].map((dz) => (

@@ -151,7 +151,7 @@ export const Signs = memo(function Signs() {
 
       <group position={OFF.clinic}>
       {/* Clinic signboard on two posts, angled toward the road. */}
-      <group position={[8.9, 0, -3.25]} rotation={[0, 0.7, 0]}>
+      <group position={[9.4, 0, -1.7]} rotation={[0, 0.5, 0]}>
         {[-0.75, 0.75].map((x) => (
           <mesh key={x} position={[x, 0.75, -0.04]} castShadow>
             <cylinderGeometry args={[0.04, 0.04, 1.5, 6]} />
