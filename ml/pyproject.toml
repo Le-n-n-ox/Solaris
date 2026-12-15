@@ -1,0 +1,15 @@
+[project]
+name = "solaris-ml"
+version = "0.1.0"
+description = "Solaris Grid AI offline ML forecasting, comparison, and economics scripts"
+requires-python = ">=3.12"
+dependencies = [
+    "matplotlib>=3.9",
+    "numpy>=2.0",
+    "pandas>=2.2",
+    "scikit-learn>=1.5",
+    "xgboost>=2.1",
+]
+
+[tool.uv]
+package = false
