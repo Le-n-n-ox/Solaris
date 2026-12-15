@@ -9,6 +9,7 @@ frontend/node_modules/
 # Build outputs
 .next/
 frontend/.next/
+frontend/.next-verify/
 frontend/out/
 dist/
 build/

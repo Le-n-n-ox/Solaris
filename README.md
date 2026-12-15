@@ -124,8 +124,44 @@ NVIDIA_API_KEY=...        # server-side only (FastAPI + /api/ai/* routes)
 NVIDIA_BASE_URL=https://integrate.api.nvidia.com/v1
 NVIDIA_MODEL_ID=nvidia/nemotron-3.5-bolt-e4b   # tried first; chain fails over from here
 NVIDIA_FALLBACK_MODEL_IDS=  # optional comma-separated overrides for the fallback chain
-ELEVENLABS_API_KEY=...    # reserved; narration uses speechSynthesis
+ELEVENLABS_API_KEY=...    # only for scripts/generate-voice.mjs (pre-generates narration MP3s)
+ELEVENLABS_VOICE_ID=      # optional; default Lu0MEEkGSbImpb3wVQ2m (Kevin King, Kenyan English & Swahili)
 ```
+
+## Narration voice (ElevenLabs)
+
+All 34 narration lines (EN / Kiswahili / Dholuo + guided-tour lines) are pre-generated with
+ElevenLabs (`eleven_v4`, voice "Kevin King – Kenyan English & Swahili") into
+`frontend/public/voice/` and committed. The demo plays these MP3s: instant, offline, and no API
+key or credits needed at runtime. The browser voice is only a fallback for lines without a clip.
+Dholuo has no ElevenLabs language, so it is read with Swahili pronunciation.
+
+After editing narration text, run `node scripts/generate-voice.mjs` in `frontend/`. Only new or
+changed lines are generated; `--dry-run` shows the character cost first.
+
+## Payments (Paystack, test mode)
+
+E-boda riders pay for a charge with Paystack (card or M-Pesa, **test mode only**).
+The paid charge is then scheduled by the optimizer: solar surplus first, throttled
+at the evening peak, with the clinic always protected. Open it with **C**, the
+**Pay & charge** button, or the phone-sized `/rider` page.
+
+```text
+PAYSTACK_SECRET_KEY=sk_test_...   # backend only; live keys are refused
+PAYSTACK_PUBLIC_KEY=pk_test_...   # the only key the browser sees
+PUBLIC_BASE_URL=                  # optional; a running ngrok tunnel is auto-detected
+```
+
+- `start.ps1 -Public` also starts ngrok and prints the Paystack **Test Callback URL**
+  (`/payment/callback`) and **Test Webhook URL** (`/api/pay/webhook`).
+- The webhook verifies `x-paystack-signature` (HMAC-SHA512). Fulfilment is idempotent,
+  and the server computes every price.
+- **M-Pesa prompt:** enter a Safaricom number and a real PIN prompt arrives, sent by the
+  **Safaricom Daraja sandbox** for KES 1 (`DARAJA_*` keys). Paystack's test number `0710 000 000`
+  approves instantly with no prompt.
+- If there's no internet, **Simulate payment (offline demo)** keeps the demo working,
+  clearly labelled.
+- Full setup, test cards and URLs: [PAYSTACK_SETUP.md](PAYSTACK_SETUP.md).
 
 ## Troubleshooting
 

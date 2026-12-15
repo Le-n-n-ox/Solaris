@@ -45,6 +45,7 @@ import type { CameraControls as CameraControlsImpl } from '@react-three/drei';
 import { Bloom, EffectComposer, SMAA, Vignette } from '@react-three/postprocessing';
 import { sceneLive, type FocusKey } from '../lib/useSolaris';
 import type { SimSnapshot } from './scene/types';
+import { Savanna } from './scene/Savanna';
 
 export type CamGoal = {
   pos: [number, number, number];
@@ -543,21 +544,7 @@ const StaticWorld = memo(function StaticWorld({ onFocus }: { onFocus: (key: Focu
         <meshBasicMaterial />
       </mesh>
 
-      {/* Acacia trees, instanced: trunks + flattened canopies, planted on the terrain. */}
-      <Instances limit={TREE_SPOTS.length} castShadow frustumCulled={false}>
-        <cylinderGeometry args={[0.12, 0.2, 1.2, 6]} />
-        <meshStandardMaterial color={0x6d4c2f} roughness={0.9} />
-        {TREE_SPOTS.map(([x, z, s]) => (
-          <Instance key={`${x},${z}`} position={[x, 0.6 * s + terrainH(x, z) - 0.05, z]} scale={s} />
-        ))}
-      </Instances>
-      <Instances limit={TREE_SPOTS.length} castShadow frustumCulled={false}>
-        <sphereGeometry args={[1.6, 10, 8]} />
-        <meshStandardMaterial color={0x4d7c3a} roughness={0.9} />
-        {TREE_SPOTS.map(([x, z, s]) => (
-          <Instance key={`${x},${z}`} position={[x, 1.5 * s + terrainH(x, z) - 0.05, z]} scale={[s, 0.35 * s, s]} />
-        ))}
-      </Instances>
+      {/* Acacia trees now live in <Savanna> (flat-topped canopies, more of them). */}
       {/* Shrubs, planted on the terrain. */}
       <Instances limit={SHRUB_SPOTS.length} castShadow frustumCulled={false}>
         <sphereGeometry args={[0.65, 8, 6]} />
@@ -668,12 +655,15 @@ function Tag({ position, text }: { position: [number, number, number]; text: str
         ref={div}
         className="scene-tag"
         style={{
-          background: 'rgba(0,0,0,0.65)',
-          color: '#fff',
-          padding: '2px 8px',
-          borderRadius: 6,
-          fontSize: 12,
+          background: 'rgba(10,14,20,0.78)',
+          color: '#f4f6f8',
+          padding: '3px 10px 3px 8px',
+          borderRadius: 4,
+          borderLeft: '3px solid #f5b301',
+          boxShadow: '0 2px 8px rgba(0,0,0,0.35)',
+          fontSize: 11.5,
           fontWeight: 600,
+          letterSpacing: 0.2,
           whiteSpace: 'nowrap',
           pointerEvents: 'none',
         }}
@@ -765,7 +755,7 @@ const Dynamics = memo(function Dynamics() {
   const scene = useThree((s) => s.scene);
   const gl = useThree((s) => s.gl);
   const bg = useMemo(() => new THREE.Color(0x87ceeb), []);
-  const fog = useMemo(() => new THREE.Fog(0x87ceeb, 45, 110), []);
+  const fog = useMemo(() => new THREE.Fog(0x87ceeb, 60, 220), []);
   useEffect(() => {
     scene.background = bg;
     scene.fog = fog;
@@ -1612,6 +1602,7 @@ function VillageSceneInner({ autoRotate, camGoal, onFocus }: VillageSceneProps) 
       >
         <PerformanceMonitor onDecline={onDecline} onIncline={onIncline} flipflops={3} ms={500}>
           <StaticWorld onFocus={onFocus} />
+          <Savanna terrainH={terrainH} paths={PATHS} treeSpots={TREE_SPOTS} sky={smoothSky} />
           <HubLed />
           <Tags />
           <Dynamics />
