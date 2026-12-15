@@ -4,25 +4,28 @@
   --font-display: var(--fd), "Archivo", system-ui, sans-serif;
   --font-body: var(--fb), system-ui, sans-serif;
 
-  --color-ink: #0a0e13;
-  --color-panel: #0d1219;
+  --color-ink: #04100a;
+  --color-panel: #08180f;
   --color-gold: #f5b301;
+  --color-lime: #c8f542;
+  --color-mint: #5eead4;
   --color-energy: #3ddc84;
   --color-evc: #35d3ff;
   --color-clinic: #ff5d5d;
-  --color-mist: #9aa7b4;
+  --color-mist: #8fa597;
 }
 
 
 :root {
   color-scheme: dark;
-  --surface-panel: rgba(12, 18, 26, 0.9);
+  --surface-panel: rgba(8, 24, 15, 0.9);
   --surface-panel-soft: rgba(255, 255, 255, 0.035);
-  --border-panel: rgba(255, 255, 255, 0.09);
-  --border-panel-hover: rgba(255, 255, 255, 0.16);
-  --text-primary: #eef2f6;
-  --text-muted: #aab6c2;
+  --border-panel: rgba(200, 245, 66, 0.12);
+  --border-panel-hover: rgba(200, 245, 66, 0.3);
+  --text-primary: #e9f3e4;
+  --text-muted: #8fa597;
   --chart-grid: rgba(255, 255, 255, 0.1);
+}
 
 html {
   scroll-behavior: smooth;
@@ -53,11 +56,11 @@ body {
 }
 
 .panel-decision {
-  background: linear-gradient(145deg, rgba(22, 24, 24, 0.96), rgba(12, 18, 26, 0.94));
-  border-color: rgba(245, 179, 1, 0.3);
+  background: linear-gradient(145deg, rgba(14, 30, 18, 0.96), rgba(8, 24, 15, 0.94));
+  border-color: rgba(200, 245, 66, 0.35);
   box-shadow:
     0 14px 34px rgba(0, 0, 0, 0.25),
-    inset 0 1px rgba(245, 179, 1, 0.08);
+    inset 0 1px rgba(200, 245, 66, 0.1);
 }
 
 .metric-tile {
@@ -68,7 +71,7 @@ body {
 .chart-tooltip {
   border: 1px solid var(--border-panel-hover);
   border-radius: 0.75rem;
-  background: rgba(9, 14, 20, 0.97);
+  background: rgba(4, 16, 10, 0.97);
   color: var(--text-primary);
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.3);
   backdrop-filter: blur(10px);
@@ -76,12 +79,12 @@ body {
 
 button:focus-visible,
 input:focus-visible {
-  outline: 2px solid var(--color-gold);
+  outline: 2px solid var(--color-lime);
   outline-offset: 3px;
 }
 
 ::selection {
-  background: rgba(245, 179, 1, 0.35);
+  background: rgba(200, 245, 66, 0.35);
 }
 
 /* Slim dark scrollbars for panel stacks */
@@ -146,10 +149,258 @@ input:focus-visible {
     scroll-behavior: auto;
   }
   .live-dot,
-  .delta-pop {
-    animation: none;
+  .delta-pop,
+  .modal-backdrop,
+  .modal-card,
+  .pop-check,
+  .dashboard-page,
+  .reveal,
+  .flow-line,
+  .flow-orb,
+  .sun-spin,
+  .shimmer {
+    animation: none !important;
+  }
+  .reveal {
+    opacity: 1;
+    transform: none;
   }
   * {
     transition-duration: 0.01ms !important;
   }
+}
+
+
+/* ---------- Multi-page dashboard shell ---------- */
+.dashboard-shell {
+  background:
+    radial-gradient(900px 480px at 85% -10%, rgba(200, 245, 66, 0.09), transparent 60%),
+    radial-gradient(800px 460px at -5% 20%, rgba(94, 234, 212, 0.06), transparent 60%),
+    var(--color-ink);
+}
+.dashboard-header {
+  background: rgba(4, 16, 10, 0.82);
+  backdrop-filter: blur(14px);
+}
+.dashboard-dock {
+  background: linear-gradient(to top, rgba(4, 16, 10, 0.96) 55%, transparent);
+  pointer-events: none;
+}
+.dashboard-dock > * {
+  pointer-events: auto;
+}
+
+/* Page transition: fresh keyed element on every route change. */
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.99);
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: blur(0);
+  }
+}
+.dashboard-page {
+  animation: page-in 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Staggered reveal: set --i on each child. */
+@keyframes reveal-up {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.reveal {
+  opacity: 0;
+  animation: reveal-up 0.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation-delay: calc(var(--i, 0) * 70ms + 60ms);
+}
+
+/* Energy flow: dashes travel along the wire; orbs ride a motion path. */
+@keyframes flow-dash {
+  to {
+    stroke-dashoffset: -28;
+  }
+}
+.flow-line {
+  stroke-dasharray: 6 8;
+  animation: flow-dash 1s linear infinite;
+}
+.flow-line.reverse {
+  animation-direction: reverse;
+}
+@keyframes sun-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.sun-spin {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: sun-spin 24s linear infinite;
+}
+@keyframes shimmer-sweep {
+  from {
+    background-position: -200% 0;
+  }
+  to {
+    background-position: 200% 0;
+  }
+}
+.shimmer {
+  background-image: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, 0.18) 50%, transparent 70%);
+  background-size: 200% 100%;
+  animation: shimmer-sweep 2.6s ease-in-out infinite;
+}
+
+.hover-lift {
+  transition:
+    transform 0.25s ease,
+    border-color 0.25s ease,
+    box-shadow 0.25s ease;
+}
+.hover-lift:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+}
+
+
+/* ---------- Shared "landing-style" building blocks (pay & charge, rider, callback) ---------- */
+.site-bg {
+  background: radial-gradient(ellipse at 75% 10%, #0d2c18, #04100a 62%) fixed #04100a;
+}
+.pay-card {
+  background: rgba(8, 24, 15, 0.82);
+  border: 1px solid rgba(200, 245, 66, 0.16);
+  border-top: 2px solid var(--color-lime);
+  border-radius: 4px 4px 18px 4px;
+  backdrop-filter: blur(10px);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+}
+.eyebrow-lime {
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--color-lime);
+}
+.title-caps {
+  font-family: var(--font-display);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+  line-height: 1.05;
+}
+.btn-lime {
+  position: relative;
+  overflow: hidden;
+  background: var(--color-lime);
+  color: #04100a;
+  font-weight: 700;
+  border-radius: 9999px;
+  transition:
+    background-color 0.2s ease,
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
+}
+.btn-lime:hover:not(:disabled) {
+  background: #d8fa68;
+  transform: translateY(-1px);
+  box-shadow: 0 10px 28px rgba(200, 245, 66, 0.28);
+}
+.btn-lime:disabled {
+  opacity: 0.45;
+}
+.btn-ghost {
+  border: 1px solid rgba(200, 245, 66, 0.25);
+  color: var(--text-muted);
+  border-radius: 9999px;
+  transition: 0.2s ease;
+}
+.btn-ghost:hover {
+  border-color: var(--color-lime);
+  color: var(--color-lime);
+}
+.field {
+  background: rgba(4, 16, 10, 0.7);
+  border: 1px solid rgba(200, 245, 66, 0.2);
+  border-radius: 12px;
+  color: var(--text-primary);
+  outline: none;
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+.field:focus {
+  border-color: var(--color-lime);
+  box-shadow: 0 0 0 3px rgba(200, 245, 66, 0.15);
+}
+.pkg {
+  position: relative;
+  border: 1px solid rgba(200, 245, 66, 0.14);
+  background: rgba(255, 255, 255, 0.025);
+  border-radius: 14px;
+  transition:
+    border-color 0.2s ease,
+    background-color 0.2s ease,
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
+}
+.pkg:hover {
+  transform: translateY(-2px);
+  border-color: rgba(200, 245, 66, 0.4);
+}
+.pkg[aria-checked='true'] {
+  border-color: var(--color-lime);
+  background: rgba(200, 245, 66, 0.08);
+  box-shadow: 0 0 0 1px rgba(200, 245, 66, 0.5), 0 10px 30px rgba(200, 245, 66, 0.12);
+}
+@keyframes modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.modal-backdrop {
+  animation: fade-in 0.25s ease both;
+}
+.modal-card {
+  animation: modal-in 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes pop-check {
+  0% {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+  70% {
+    transform: scale(1.15);
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+.pop-check {
+  animation: pop-check 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
 }

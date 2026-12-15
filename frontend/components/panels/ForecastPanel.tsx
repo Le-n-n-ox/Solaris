@@ -27,14 +27,14 @@ function ChartTip({ active, payload, label }: TipProps) {
   if (active !== true || payload === undefined || payload.length === 0) return null;
   return (
     <div className="chart-tooltip font-body px-3 py-2 text-xs tabular-nums">
-      <div className="mb-1 text-[#9aa7b4]">+{label} min sim</div>
+      <div className="mb-1 text-[#8fa597]">+{label} min sim</div>
       {payload.map((p) => (
         <div key={p.name ?? 'v'} className="flex items-center gap-2">
           <span
             className="inline-block h-2 w-2 rounded-full"
             style={{ background: p.color ?? '#ffffff' }}
           />
-          <span className="text-[#9aa7b4]">{p.name}</span>
+          <span className="text-[#8fa597]">{p.name}</span>
           <span className="ml-auto pl-3">{p.value} W</span>
         </div>
       ))}
@@ -49,8 +49,8 @@ function Chip({ label, value }: ChipProps) {
     <div
       className="metric-tile font-body rounded-lg px-3 py-1.5 text-xs tabular-nums"
     >
-      <span className="text-[#9aa7b4]">{label} </span>
-      <span className="font-semibold text-[#eef2f6]">{value}</span>
+      <span className="text-[#8fa597]">{label} </span>
+      <span className="font-semibold text-[#e9f3e4]">{value}</span>
     </div>
   );
 }
@@ -62,11 +62,11 @@ export function ForecastPanel({ forecast, mae, mape, modelName }: ForecastPanelP
     >
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <Activity size={18} color="#35d3ff" aria-hidden />
-        <h2 className="font-display text-base font-semibold text-[#eef2f6]">AI forecast</h2>
-        <span className="font-body rounded border border-[rgba(255,255,255,0.12)] px-1.5 py-0.5 text-[10px] tracking-wider text-[#9aa7b4] uppercase">
+        <h2 className="font-display text-base font-semibold text-[#e9f3e4]">AI forecast</h2>
+        <span className="font-body rounded border border-[rgba(255,255,255,0.12)] px-1.5 py-0.5 text-[10px] tracking-wider text-[#8fa597] uppercase">
           sim
         </span>
-        <span className="font-body ml-auto text-xs text-[#9aa7b4]">{modelName}</span>
+        <span className="font-body ml-auto text-xs text-[#8fa597]">{modelName}</span>
       </div>
 
       <div className="mb-3 flex flex-wrap gap-2">
@@ -75,7 +75,7 @@ export function ForecastPanel({ forecast, mae, mape, modelName }: ForecastPanelP
         <Chip label="baseline" value="persistence" />
       </div>
 
-      <div className="font-body mb-2 flex flex-wrap gap-4 text-xs text-[#9aa7b4]">
+      <div className="font-body mb-2 flex flex-wrap gap-4 text-xs text-[#8fa597]">
         <span className="flex items-center gap-1.5">
           <span className="inline-block h-0.5 w-4 rounded-full" style={{ background: '#3ddc84' }} />
           Demand forecast
@@ -83,7 +83,7 @@ export function ForecastPanel({ forecast, mae, mape, modelName }: ForecastPanelP
         <span className="flex items-center gap-1.5">
           <span
             className="inline-block h-0.5 w-4 rounded-full"
-            style={{ background: 'repeating-linear-gradient(90deg,#9aa7b4 0 4px,transparent 4px 7px)' }}
+            style={{ background: 'repeating-linear-gradient(90deg,#8fa597 0 4px,transparent 4px 7px)' }}
           />
           Persistence
         </span>
@@ -99,13 +99,13 @@ export function ForecastPanel({ forecast, mae, mape, modelName }: ForecastPanelP
             <CartesianGrid stroke="var(--chart-grid)" vertical={false} />
             <XAxis
               dataKey="t"
-              tick={{ fill: '#9aa7b4', fontSize: 11 }}
+              tick={{ fill: '#8fa597', fontSize: 11 }}
               axisLine={{ stroke: 'var(--chart-grid)' }}
               tickLine={false}
               tickFormatter={(v: number) => `+${v}m`}
             />
             <YAxis
-              tick={{ fill: '#9aa7b4', fontSize: 11 }}
+              tick={{ fill: '#8fa597', fontSize: 11 }}
               axisLine={false}
               tickLine={false}
               tickFormatter={(v: number) => `${v >= 1000 ? `${v / 1000}k` : v}`}
@@ -116,7 +116,7 @@ export function ForecastPanel({ forecast, mae, mape, modelName }: ForecastPanelP
               type="monotone"
               dataKey="persistDemand"
               name="Persistence"
-              stroke="#9aa7b4"
+              stroke="#8fa597"
               strokeWidth={1.5}
               strokeDasharray="5 4"
               dot={false}
@@ -127,7 +127,7 @@ export function ForecastPanel({ forecast, mae, mape, modelName }: ForecastPanelP
           </LineChart>
         </ResponsiveContainer>
       </div>
-      <p className="font-body mt-2 text-[11px] text-[#9aa7b4]">
+      <p className="font-body mt-2 text-[11px] text-[#8fa597]">
         60 min ahead, simulated profiles. Error metrics vs persistence baseline.
       </p>
     </section>

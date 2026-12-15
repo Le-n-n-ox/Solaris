@@ -2,16 +2,24 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ArrowRight, ArrowUpRight } from "lucide-react";
+import { ArrowRight, ArrowUpRight, BarChart3, Home, Sun, Zap } from "lucide-react";
 import { ConstellationBg } from "./ConstellationBg";
 import { MiniGridModel } from "./MiniGridModel";
 import styles from "./landing.module.css";
+
+const DASH_PAGES = [
+  { href: "/simulation", title: "Overview", icon: Sun, text: "The live 3D village with headline solar, battery and load numbers." },
+  { href: "/simulation/energy", title: "Energy", icon: Zap, text: "Animated power flow, battery and solar gauges, 24 h chart." },
+  { href: "/simulation/community", title: "Community", icon: Home, text: "Clinic, homes, shops and e-boda: requested vs served power." },
+  { href: "/simulation/insights", title: "Insights", icon: BarChart3, text: "AI forecast, explainable decisions and Solaris vs baseline." },
+] as const;
 
 const SECTIONS = [
   { id: "top", label: "Intro" },
   { id: "problem", label: "Problem" },
   { id: "how", label: "System" },
   { id: "sim", label: "Simulation" },
+  { id: "explore", label: "Dashboard" },
   { id: "path", label: "Roadmap" },
 ] as const;
 
@@ -61,6 +69,15 @@ export function LandingPage(): React.JSX.Element {
           <a className={`${styles.pill} ${styles.hideMobile}`} href="#sim">
             24h Model
           </a>
+          <Link className={`${styles.pill} ${styles.hideMobile}`} href="/simulation/energy">
+            Energy
+          </Link>
+          <Link className={`${styles.pill} ${styles.hideMobile}`} href="/simulation/community">
+            Community
+          </Link>
+          <Link className={`${styles.pill} ${styles.hideMobile}`} href="/simulation/insights">
+            Insights
+          </Link>
           <Link className={`${styles.pill} ${styles.pillPrimary}`} href="/simulation">
             3D Simulation <ArrowUpRight size={14} aria-hidden="true" />
           </Link>
@@ -207,6 +224,28 @@ export function LandingPage(): React.JSX.Element {
 
         <MiniGridModel />
 
+        <section id="explore" className={styles.section}>
+          <div className={`${styles.eyebrow} ${styles.rv}`}>The dashboard</div>
+          <h2 className={`${styles.display} ${styles.out} ${styles.sectionTitle} ${styles.rv}`}>
+            Four pages.
+            <br />
+            One live grid.
+          </h2>
+          <div className={`${styles.grid} ${styles.g4}`}>
+            {DASH_PAGES.map(({ href, title, icon: Icon, text }, i) => (
+              <Link key={href} href={href} className={`${styles.card} ${styles.pageCard} ${styles.rv}`}>
+                <span className={styles.cardNum}>0{i + 1}</span>
+                <Icon size={26} aria-hidden="true" className={styles.pageIcon} />
+                <h3>{title}</h3>
+                <p>{text}</p>
+                <span className={styles.pageGo}>
+                  Open <ArrowRight size={14} aria-hidden="true" />
+                </span>
+              </Link>
+            ))}
+          </div>
+        </section>
+
         <section id="path" className={styles.section}>
           <div className={`${styles.eyebrow} ${styles.rv}`}>Roadmap</div>
           <h2 className={`${styles.display} ${styles.out} ${styles.sectionTitle} ${styles.rv}`}>
@@ -246,6 +285,9 @@ export function LandingPage(): React.JSX.Element {
         <section className={`${styles.section} ${styles.end}`}>
           <Link className={styles.bigLink} href="/simulation">
             Launch 3D simulation
+          </Link>
+          <Link className={styles.bigLink} href="/simulation/insights">
+            Explore insights
           </Link>
           <a className={styles.bigLink} href="#sim">
             Run 24h model

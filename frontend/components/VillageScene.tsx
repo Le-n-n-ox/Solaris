@@ -35,7 +35,6 @@ import {
   AdaptiveDpr,
   CameraControls,
   ContactShadows,
-  Html,
   Instance,
   Instances,
   PerformanceMonitor,
@@ -648,51 +647,61 @@ const TAG_SPOTS: Array<{ position: [number, number, number]; text: string }> = [
   { position: [0, 3, 8], text: 'E-Boda Charger' },
 ];
 
+type TagEls = { current: Array<HTMLDivElement | null> };
+
 /**
- * DOM label with occlusion + camera-distance fade. Opacity is written imperatively
- * in `useFrame` (no React state), so labels never stutter on sim updates.
+ * Labels are plain DOM nodes in a sibling overlay (not drei <Html>, which mounts a
+ * separate React root per label and throws removeChild errors when the page unmounts).
+ * Screen position + distance fade are written imperatively each frame (no React state).
  */
-function Tag({ position, text }: { position: [number, number, number]; text: string }) {
-  const div = useRef<HTMLDivElement | null>(null);
-  const anchor = useMemo(() => new THREE.Vector3(position[0], position[1], position[2]), [position]);
-  useFrame(({ camera }) => {
-    const el = div.current;
-    if (el === null) return;
-    const d = camera.position.distanceTo(anchor);
-    const o = d > 55 ? 0 : d > 38 ? 1 - (d - 38) / 17 : 1;
-    el.style.opacity = o.toFixed(2);
+const Tags = memo(function Tags({ els }: { els: TagEls }) {
+  const anchors = useMemo(() => TAG_SPOTS.map((t) => new THREE.Vector3(...t.position)), []);
+  const v = useMemo(() => new THREE.Vector3(), []);
+  useFrame(({ camera, size }) => {
+    for (let i = 0; i < anchors.length; i++) {
+      const el = els.current[i];
+      if (el == null) continue;
+      const d = camera.position.distanceTo(anchors[i]);
+      v.copy(anchors[i]).project(camera);
+      const behind = v.z > 1;
+      const o = behind ? 0 : d > 55 ? 0 : d > 38 ? 1 - (d - 38) / 17 : 1;
+      el.style.opacity = o.toFixed(2);
+      el.style.transform = `translate(-50%, -50%) translate(${((v.x * 0.5 + 0.5) * size.width).toFixed(1)}px, ${((-v.y * 0.5 + 0.5) * size.height).toFixed(1)}px)`;
+    }
   });
+  return null;
+});
+
+function TagOverlay({ els }: { els: TagEls }) {
   return (
-    <Html position={position} center occlude zIndexRange={TAG_ZINDEX} style={{ pointerEvents: 'none' }}>
-      <div
-        ref={div}
-        className="scene-tag"
-        style={{
-          background: 'rgba(0,0,0,0.65)',
-          color: '#fff',
-          padding: '2px 8px',
-          borderRadius: 6,
-          fontSize: 12,
-          fontWeight: 600,
-          whiteSpace: 'nowrap',
-          pointerEvents: 'none',
-        }}
-      >
-        {text}
-      </div>
-    </Html>
+    <div aria-hidden style={{ position: 'absolute', inset: 0, overflow: 'hidden', pointerEvents: 'none', zIndex: TAG_ZINDEX[0] }}>
+      {TAG_SPOTS.map((t, i) => (
+        <div
+          key={t.text}
+          ref={(el) => {
+            els.current[i] = el;
+          }}
+          className="scene-tag"
+          style={{
+            position: 'absolute',
+            left: 0,
+            top: 0,
+            opacity: 0,
+            background: 'rgba(0,0,0,0.65)',
+            color: '#fff',
+            padding: '2px 8px',
+            borderRadius: 6,
+            fontSize: 12,
+            fontWeight: 600,
+            whiteSpace: 'nowrap',
+          }}
+        >
+          {t.text}
+        </div>
+      ))}
+    </div>
   );
 }
-
-const Tags = memo(function Tags() {
-  return (
-    <>
-      {TAG_SPOTS.map((t) => (
-        <Tag key={t.text} position={t.position} text={t.text} />
-      ))}
-    </>
-  );
-});
 
 /* Hoisted geometry args for Dynamics (r3f rebuilds geometry when `args` identity changes). */
 const HEMI_ARGS: [number, number, number] = [0xbbddff, 0x223322, 0.4];
@@ -1577,6 +1586,7 @@ function VillageSceneInner({ autoRotate, camGoal, onFocus }: VillageSceneProps) 
   const onIncline = useCallback(() => {
     setDegraded(false);
   }, []);
+  const tagEls = useRef<Array<HTMLDivElement | null>>([]);
   const showFps = useMemo(
     () => typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('fps'),
     [],
@@ -1603,6 +1613,7 @@ function VillageSceneInner({ autoRotate, camGoal, onFocus }: VillageSceneProps) 
           -- fps
         </div>
       )}
+      <TagOverlay els={tagEls} />
       <Canvas
         shadows
         dpr={DPR_RANGE}
@@ -1613,7 +1624,7 @@ function VillageSceneInner({ autoRotate, camGoal, onFocus }: VillageSceneProps) 
         <PerformanceMonitor onDecline={onDecline} onIncline={onIncline} flipflops={3} ms={500}>
           <StaticWorld onFocus={onFocus} />
           <HubLed />
-          <Tags />
+          <Tags els={tagEls} />
           <Dynamics />
           <Flows />
           <Starfield />

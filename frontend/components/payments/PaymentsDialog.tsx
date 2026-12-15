@@ -13,30 +13,30 @@ function fmtTime(ts: number | null): string {
 /** Operator view: recent payments and charging revenue (test mode, doc section 6.2). */
 function Ledger({ data }: { data: PaymentList | null }) {
   if (data === null) {
-    return <p className="text-xs text-[#9aa7b4]">Payment ledger needs the backend (offline).</p>;
+    return <p className="text-xs text-[#8fa597]">Payment ledger needs the backend (offline).</p>;
   }
   const t = data.totals;
   return (
     <div className="flex flex-col gap-3">
       <div className="grid grid-cols-2 gap-2">
-        <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
-          <div className="text-[11px] text-[#9aa7b4]">Charging revenue (test)</div>
-          <div className="font-display text-lg font-bold tabular-nums text-[#3ddc84]">{kes(t.paid_kes)}</div>
-          <div className="text-[10px] text-[#9aa7b4]">{t.paid_count} payments · {t.paid_kwh} kWh</div>
+        <div className="rounded-xl border border-[#c8f542]/15 bg-white/[0.03] p-3">
+          <div className="text-[11px] text-[#8fa597]">Charging revenue (test)</div>
+          <div className="font-display text-lg font-bold tabular-nums text-[#c8f542]">{kes(t.paid_kes)}</div>
+          <div className="text-[10px] text-[#8fa597]">{t.paid_count} payments · {t.paid_kwh} kWh</div>
         </div>
-        <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
-          <div className="text-[11px] text-[#9aa7b4]">Simulated (offline demo)</div>
-          <div className="font-display text-lg font-bold tabular-nums text-[#c79bff]">{kes(t.simulated_kes)}</div>
-          <div className="text-[10px] text-[#9aa7b4]">{t.simulated_count} payments · not real</div>
+        <div className="rounded-xl border border-[#c8f542]/15 bg-white/[0.03] p-3">
+          <div className="text-[11px] text-[#8fa597]">Simulated (offline demo)</div>
+          <div className="font-display text-lg font-bold tabular-nums text-[#5eead4]">{kes(t.simulated_kes)}</div>
+          <div className="text-[10px] text-[#8fa597]">{t.simulated_count} payments · not real</div>
         </div>
       </div>
       <ul className="flex flex-col gap-1.5">
-        {data.payments.length === 0 && <li className="text-xs text-[#9aa7b4]">No payments yet.</li>}
+        {data.payments.length === 0 && <li className="text-xs text-[#8fa597]">No payments yet.</li>}
         {data.payments.map((p) => {
           const st = STATUS_STYLE[p.status];
           return (
             <li key={p.reference} className="flex items-center gap-2 rounded-lg border border-white/5 bg-white/[0.02] px-2.5 py-1.5 text-xs">
-              <span className="w-11 text-[#9aa7b4] tabular-nums">{fmtTime(p.ts_paid ?? p.ts_created)}</span>
+              <span className="w-11 text-[#8fa597] tabular-nums">{fmtTime(p.ts_paid ?? p.ts_created)}</span>
               <span className="flex-1 truncate">{p.package_label} · {p.kwh} kWh</span>
               <span className="tabular-nums">{kes(p.amount_kes)}</span>
               <span className="w-[74px] text-right text-[10px] font-semibold" style={{ color: st.color }}>{st.label}</span>
@@ -68,26 +68,32 @@ export function PaymentsDialog({ open, onClose, onLocalSimulate }: { open: boole
 
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3 backdrop-blur-sm lg:p-6" role="dialog" aria-modal="true" aria-label="Pay and charge">
-      <div className="slim-scroll max-h-full w-full max-w-3xl overflow-y-auto rounded-2xl border border-white/10 bg-[#0d1219] p-4 lg:p-6">
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="font-display flex items-center gap-2 text-base font-bold lg:text-lg">
-            <Wallet size={18} className="text-[#35d3ff]" aria-hidden /> Pay &amp; charge an e-boda
-          </h2>
-          <button type="button" onClick={onClose} aria-label="Close payments" className="rounded-lg p-1.5 text-[#9aa7b4] hover:bg-white/10 hover:text-white">
+    <div className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-[#020a05]/80 p-3 backdrop-blur-md lg:p-6" role="dialog" aria-modal="true" aria-label="Pay and charge" onClick={onClose}>
+      <div className="modal-card pay-card slim-scroll max-h-full w-full max-w-3xl overflow-y-auto p-5 lg:p-8" onClick={(e) => e.stopPropagation()}>
+        <div className="mb-6 flex items-start justify-between gap-4">
+          <div>
+            <div className="eyebrow-lime mb-2">E-boda charging · sandbox</div>
+            <h2 className="title-caps flex items-center gap-3 text-2xl lg:text-3xl">
+              <Wallet size={26} className="text-[#c8f542]" aria-hidden /> Pay &amp; charge
+            </h2>
+            <p className="mt-1.5 max-w-md text-xs leading-relaxed text-[#8fa597]">
+              Pick a package and pay. Solaris then decides when and how fast the bike charges.
+            </p>
+          </div>
+          <button type="button" onClick={onClose} aria-label="Close payments" className="btn-ghost shrink-0 p-2">
             <X size={18} />
           </button>
         </div>
-        <div className="grid gap-5 lg:grid-cols-[1.15fr_1fr]">
+        <div className="grid gap-6 lg:grid-cols-[1.15fr_1fr]">
           <ChargeCheckout onLocalSimulate={onLocalSimulate} onPaid={() => void refresh()} />
-          <div>
-            <h3 className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-[#9aa7b4]">
-              <Receipt size={14} aria-hidden /> Operator ledger
+          <div className="rounded-2xl border border-[#c8f542]/12 bg-black/20 p-4">
+            <h3 className="eyebrow-lime mb-3 flex items-center gap-1.5">
+              <Receipt size={13} aria-hidden /> Operator ledger
             </h3>
             <Ledger data={ledger} />
           </div>
         </div>
-        <p className="mt-4 text-[11px] leading-relaxed text-[#9aa7b4]">
+        <p className="mt-6 border-t border-[#c8f542]/10 pt-4 text-[11px] leading-relaxed text-[#8fa597]">
           Business model (doc §6.2): EV-charging fees. A paid charge is handed to the Solaris optimizer, which
           still decides when and how fast the bike charges: solar surplus first, throttled at the evening peak,
           clinic always protected. Prices are illustrative; the demonstrator is scaled (1 kWh sold = 100 Wh simulated).

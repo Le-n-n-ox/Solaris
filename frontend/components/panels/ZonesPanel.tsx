@@ -36,8 +36,8 @@ export function ZonesPanel({ req, alloc, highlight }: ZonesPanelProps) {
     >
       <div className="mb-4 flex items-center gap-2">
         <House size={18} color="#3ddc84" aria-hidden />
-        <h2 className="font-display text-base font-semibold text-[#eef2f6]">Community zones</h2>
-        <span className="font-body rounded border border-[rgba(255,255,255,0.12)] px-1.5 py-0.5 text-[10px] tracking-wider text-[#9aa7b4] uppercase">
+        <h2 className="font-display text-base font-semibold text-[#e9f3e4]">Community zones</h2>
+        <span className="font-body rounded border border-[rgba(255,255,255,0.12)] px-1.5 py-0.5 text-[10px] tracking-wider text-[#8fa597] uppercase">
           sim
         </span>
       </div>
@@ -61,7 +61,7 @@ export function ZonesPanel({ req, alloc, highlight }: ZonesPanelProps) {
             >
               <div className="mb-2 flex items-center gap-2">
                 <ZoneIcon zone={z.key} color={z.color} />
-                <span className="font-display text-sm font-semibold text-[#eef2f6]">{z.label}</span>
+                <span className="font-display text-sm font-semibold text-[#e9f3e4]">{z.label}</span>
                 <span
                   className="font-body ml-auto rounded-full px-2 py-0.5 text-[10px] font-semibold tabular-nums"
                   style={{ background: `${z.color}22`, color: z.color, border: `1px solid ${z.color}55` }}
@@ -69,14 +69,14 @@ export function ZonesPanel({ req, alloc, highlight }: ZonesPanelProps) {
                   P{z.priority}
                 </span>
               </div>
-              <div className="font-display text-xl font-semibold whitespace-nowrap text-[#eef2f6] tabular-nums">
+              <div className="font-display text-xl font-semibold whitespace-nowrap text-[#e9f3e4] tabular-nums">
                 {Math.round(served).toLocaleString()}
-                <span className="text-sm font-normal text-[#9aa7b4]">
+                <span className="text-sm font-normal text-[#8fa597]">
                   {' '}
                   / {Math.round(requested).toLocaleString()} W
                 </span>
               </div>
-              <div className="font-body mt-0.5 text-[11px] text-[#9aa7b4]">served / requested</div>
+              <div className="font-body mt-0.5 text-[11px] text-[#8fa597]">served / requested</div>
               <div
                 className="mt-2 h-2 overflow-hidden rounded-full"
                 style={{ background: 'rgba(255,255,255,0.08)' }}

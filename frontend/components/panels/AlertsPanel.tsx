@@ -32,8 +32,8 @@ export function AlertsPanel({ alerts }: AlertsPanelProps) {
     >
       <div className="mb-4 flex items-center gap-2">
         <ShieldAlert size={18} color="#f5b301" aria-hidden />
-        <h2 className="font-display text-base font-semibold text-[#eef2f6]">Alerts</h2>
-        <span className="font-body rounded border border-[rgba(255,255,255,0.12)] px-1.5 py-0.5 text-[10px] tracking-wider text-[#9aa7b4] uppercase">
+        <h2 className="font-display text-base font-semibold text-[#e9f3e4]">Alerts</h2>
+        <span className="font-body rounded border border-[rgba(255,255,255,0.12)] px-1.5 py-0.5 text-[10px] tracking-wider text-[#8fa597] uppercase">
           sim
         </span>
         {alerts.length > 0 && (
@@ -44,7 +44,7 @@ export function AlertsPanel({ alerts }: AlertsPanelProps) {
       </div>
 
       {alerts.length === 0 ? (
-        <div className="font-body flex flex-col items-center gap-2 rounded-xl py-8 text-center text-sm text-[#9aa7b4]">
+        <div className="font-body flex flex-col items-center gap-2 rounded-xl py-8 text-center text-sm text-[#8fa597]">
           <BellOff size={22} aria-hidden />
           <span>No alerts — grid nominal (simulation).</span>
         </div>
@@ -63,8 +63,8 @@ export function AlertsPanel({ alerts }: AlertsPanelProps) {
               <span className="mt-0.5 shrink-0">
                 <LevelIcon level={a.level} />
               </span>
-              <span className="font-body text-sm text-[#eef2f6]">{a.message}</span>
-              <span className="font-body ml-auto shrink-0 text-xs text-[#9aa7b4] tabular-nums">
+              <span className="font-body text-sm text-[#e9f3e4]">{a.message}</span>
+              <span className="font-body ml-auto shrink-0 text-xs text-[#8fa597] tabular-nums">
                 {fmtClock(a.t)}
               </span>
             </li>
