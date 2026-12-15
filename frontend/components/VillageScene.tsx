@@ -46,6 +46,7 @@ import { Bloom, EffectComposer, SMAA, Vignette } from '@react-three/postprocessi
 import { sceneLive, type FocusKey } from '../lib/useSolaris';
 import type { SimSnapshot } from './scene/types';
 import { Savanna } from './scene/Savanna';
+import { Signs } from './scene/Signs';
 
 export type CamGoal = {
   pos: [number, number, number];
@@ -142,7 +143,7 @@ function distToSeg(px: number, pz: number, ax: number, az: number, bx: number, b
   return Math.hypot(px - (ax + t * dx), pz - (az + t * dz));
 }
 
-const GRASS_COL = new THREE.Color(0x5f7f3c);
+const GRASS_COL = new THREE.Color(0x6f9a42);
 const DRY_COL = new THREE.Color(0x998844);
 const MURRAM_COL = new THREE.Color(0x8a5636);
 
@@ -407,7 +408,7 @@ const StaticWorld = memo(function StaticWorld({ onFocus }: { onFocus: (key: Focu
       </mesh>
       <mesh position={[8, 2.0, -6]}>
         <boxGeometry args={[3.04, 0.35, 3.04]} />
-        <meshStandardMaterial color={0x00838f} roughness={0.8} />
+        <meshStandardMaterial color={0x2f62b0} roughness={0.55} metalness={0.25} />
       </mesh>
       <mesh position={[8, 2.55, -6]}>
         <boxGeometry args={[0.3, 0.06, 1.2]} />
@@ -511,7 +512,7 @@ const StaticWorld = memo(function StaticWorld({ onFocus }: { onFocus: (key: Focu
       )}
       <mesh position={[0.9, 2.65, 8.2]} castShadow receiveShadow>
         <boxGeometry args={[4.4, 0.12, 2.6]} />
-        <meshStandardMaterial color={0x78909c} roughness={0.6} metalness={0.3} />
+        <meshStandardMaterial color={0xdfe4e8} roughness={0.5} metalness={0.3} />
       </mesh>
 
       {/* Invisible click proxies: generous hit boxes so judges can't miss thin
@@ -1603,6 +1604,7 @@ function VillageSceneInner({ autoRotate, camGoal, onFocus }: VillageSceneProps) 
         <PerformanceMonitor onDecline={onDecline} onIncline={onIncline} flipflops={3} ms={500}>
           <StaticWorld onFocus={onFocus} />
           <Savanna terrainH={terrainH} paths={PATHS} treeSpots={TREE_SPOTS} sky={smoothSky} />
+          <Signs />
           <HubLed />
           <Tags />
           <Dynamics />
