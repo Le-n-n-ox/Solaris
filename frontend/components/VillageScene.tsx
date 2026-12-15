@@ -48,7 +48,7 @@ import type { SimSnapshot } from './scene/types';
 import { Savanna } from './scene/Savanna';
 import { Signs } from './scene/Signs';
 import { OFF, S } from './scene/layout';
-import { BatteryHut, ClinicDressing, HomeHouse, ShopDressing } from './scene/Props';
+import { BatteryHut, ChargerStation, ClinicDressing, HomeHouse, ShopDressing } from './scene/Props';
 
 export type CamGoal = {
   pos: [number, number, number];
@@ -490,8 +490,8 @@ const StaticWorld = memo(function StaticWorld({ onFocus }: { onFocus: (key: Focu
       {[-0.9, 2.7].map((x) =>
         [7.3, 9.1].map((z) => (
           <mesh key={`${x},${z}`} position={[x, 1.3, z]} castShadow>
-            <cylinderGeometry args={[0.06, 0.06, 2.6, 6]} />
-            <meshStandardMaterial color={0x37474f} roughness={0.7} />
+            <cylinderGeometry args={[0.05, 0.05, 2.6, 8]} />
+            <meshStandardMaterial color={0xd5dade} roughness={0.35} metalness={0.5} />
           </mesh>
         )),
       )}
@@ -499,6 +499,7 @@ const StaticWorld = memo(function StaticWorld({ onFocus }: { onFocus: (key: Focu
         <boxGeometry args={[4.4, 0.12, 2.6]} />
         <meshStandardMaterial color={0xdfe4e8} roughness={0.5} metalness={0.3} />
       </mesh>
+      <ChargerStation />
       </group>
       {/* Invisible click proxies: generous hit boxes so judges can't miss thin
           parts (panel gaps, charger post). Sole click handlers — the visible

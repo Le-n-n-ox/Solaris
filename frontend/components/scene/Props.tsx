@@ -227,3 +227,48 @@ export const ShopDressing = memo(function ShopDressing() {
     </group>
   );
 });
+
+/* ---------- e-boda charging station ---------- */
+/** Charging-station dressing (ev-local coords): slab, bay lines, pillar plinth/cap/stripe, holster + cable. */
+export const ChargerStation = memo(function ChargerStation() {
+  const teal = 0x00838f;
+  return (
+    <group>
+      <mesh position={[0.9, 0.05, 8.2]} receiveShadow>
+        <boxGeometry args={[4.6, 0.1, 2.8]} />
+        <meshStandardMaterial color={0xc9cdd1} roughness={0.9} />
+      </mesh>
+      {[0.95, 2.25].map((x) => (
+        <mesh key={x} position={[x, 0.106, 8.25]}>
+          <boxGeometry args={[0.06, 0.012, 2.3]} />
+          <meshStandardMaterial color={0xf5f5f5} roughness={0.8} />
+        </mesh>
+      ))}
+      <mesh position={[1.6, 0.106, 9.4]}>
+        <boxGeometry args={[1.36, 0.012, 0.06]} />
+        <meshStandardMaterial color={0xf5f5f5} roughness={0.8} />
+      </mesh>
+      {/* Charger pillar: plinth, teal cap, side stripe, holster with a hanging cable. */}
+      <mesh position={[0, 0.17, 8]} castShadow receiveShadow>
+        <boxGeometry args={[0.7, 0.14, 0.7]} />
+        <meshStandardMaterial color={0x263238} roughness={0.7} />
+      </mesh>
+      <mesh position={[0, 2.06, 8]} castShadow>
+        <boxGeometry args={[0.58, 0.16, 0.58]} />
+        <meshStandardMaterial color={teal} roughness={0.5} metalness={0.2} />
+      </mesh>
+      <mesh position={[0.256, 1.1, 8]}>
+        <boxGeometry args={[0.02, 1.3, 0.32]} />
+        <meshStandardMaterial color={0x00acc1} roughness={0.5} />
+      </mesh>
+      <mesh position={[0.32, 1.15, 8.12]} castShadow>
+        <boxGeometry args={[0.12, 0.26, 0.12]} />
+        <meshStandardMaterial color={0x1c2126} roughness={0.6} />
+      </mesh>
+      <mesh position={[0.46, 0.8, 8.2]} rotation={[0, 0, Math.PI]}>
+        <torusGeometry args={[0.3, 0.025, 6, 18, Math.PI]} />
+        <meshStandardMaterial color={0x1c2126} roughness={0.6} />
+      </mesh>
+    </group>
+  );
+});
