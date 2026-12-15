@@ -1,0 +1,9 @@
+horizon,model,MAE_W,MAPE_%,MAE_vs_persistence_%
+30 min,Persistence (baseline),27.25,9.45,0.0
+30 min,Linear regression,22.57,7.85,-17.2
+30 min,Random forest,19.44,6.82,-28.7
+30 min,XGBoost,18.9,6.58,-30.6
+60 min,Persistence (baseline),46.51,15.91,0.0
+60 min,Linear regression,29.52,10.13,-36.5
+60 min,Random forest,22.99,7.96,-50.6
+60 min,XGBoost,22.25,7.69,-52.2

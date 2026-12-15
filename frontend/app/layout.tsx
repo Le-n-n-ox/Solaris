@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
+import { SolarisProvider } from "@/components/SolarisProvider";
 
 const display = localFont({
   src: "./fonts/bricolage-latin.woff2",
@@ -23,7 +24,9 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }): React.JSX.Element {
   return (
     <html lang="en">
-      <body className={`${display.variable} ${body.variable} font-body antialiased`}>{children}</body>
+      <body className={`${display.variable} ${body.variable} font-body antialiased`}>
+        <SolarisProvider>{children}</SolarisProvider>
+      </body>
     </html>
   );
 }

@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 
 from . import ai as ai_mod
 from . import optimizer as opt
+from . import payments
 from . import sim as sim_mod
 from . import store
 from .forecast import get_forecast
@@ -53,6 +54,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+app.include_router(payments.router)
 
 
 # -- models ---------------------------------------------------------------

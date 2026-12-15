@@ -13,6 +13,7 @@
   --color-mist: #9aa7b4;
 }
 
+
 :root {
   color-scheme: dark;
   --surface-panel: rgba(12, 18, 26, 0.9);
@@ -22,6 +23,10 @@
   --text-primary: #eef2f6;
   --text-muted: #aab6c2;
   --chart-grid: rgba(255, 255, 255, 0.1);
+
+html {
+  scroll-behavior: smooth;
+
 }
 
 html,
@@ -137,6 +142,9 @@ input:focus-visible {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
   .live-dot,
   .delta-pop {
     animation: none;

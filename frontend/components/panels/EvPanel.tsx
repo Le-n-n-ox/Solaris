@@ -1,6 +1,6 @@
 'use client';
 
-import { CirclePause, Clock, Leaf, PlugZap } from 'lucide-react';
+import { CirclePause, Clock, CreditCard, Leaf, PlugZap } from 'lucide-react';
 import type { EvStatus } from './types';
 
 type EvPanelProps = {
@@ -11,6 +11,8 @@ type EvPanelProps = {
   sessionKwh: number;
   /** Click-to-focus highlight from the 3D scene. */
   highlight?: boolean;
+  /** Opens the Paystack (test mode) pay-and-charge dialog. */
+  onCharge?: () => void;
 };
 
 type StatusMeta = { label: string; color: string; blurb: string };
@@ -23,7 +25,7 @@ const STATUS: Record<EvStatus, StatusMeta> = {
   done: { label: 'Done', color: '#35d3ff', blurb: 'Session complete.' },
 };
 
-export function EvPanel({ status, powerW, solarSharePct, etaMin, sessionKwh, highlight }: EvPanelProps) {
+export function EvPanel({ status, powerW, solarSharePct, etaMin, sessionKwh, highlight, onCharge }: EvPanelProps) {
   const meta = STATUS[status];
   const solarClamped = Math.max(0, Math.min(100, solarSharePct));
   const hot = highlight === true;
@@ -101,6 +103,15 @@ export function EvPanel({ status, powerW, solarSharePct, etaMin, sessionKwh, hig
       </div>
 
       <p className="font-body mt-3 text-xs text-[#9aa7b4]">{meta.blurb} Figures are simulated.</p>
+      {onCharge && (
+        <button
+          type="button"
+          onClick={onCharge}
+          className="font-body mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-[#35d3ff]/50 bg-[#35d3ff]/10 px-3 py-2 text-xs font-semibold text-[#35d3ff] transition-colors hover:bg-[#35d3ff]/20"
+        >
+          <CreditCard size={14} aria-hidden /> Pay &amp; charge (Paystack test)
+        </button>
+      )}
     </section>
   );
 }

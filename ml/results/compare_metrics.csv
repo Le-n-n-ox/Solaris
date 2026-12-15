@@ -1,0 +1,41 @@
+scenario,metric,Unmanaged,Solaris
+Normal day,Daytime load share (9-16h) %,35.8,47.07
+Normal day,Curtailed solar (Wh),4358.75,4358.75
+Normal day,Peak-to-average ratio,1.77,1.89
+Normal day,Evening peak load 17-22h (W),676.06,376.06
+Normal day,Battery max depth of discharge %,63.86,48.23
+Normal day,Battery equivalent cycles,0.59,0.43
+Normal day,Solar share of EV charging %,37.5,89.58
+Normal day,Unserved critical load (Wh),0.0,0.0
+Normal day,EV energy delivered (Wh),2400.0,2400.0
+Normal day,EV backlog at day end (Wh),0.0,1250.0
+Cloud cover (11-15h),Daytime load share (9-16h) %,35.8,44.43
+Cloud cover (11-15h),Curtailed solar (Wh),104.01,0.0
+Cloud cover (11-15h),Peak-to-average ratio,1.77,1.86
+Cloud cover (11-15h),Evening peak load 17-22h (W),676.06,395.03
+Cloud cover (11-15h),Battery max depth of discharge %,77.54,59.22
+Cloud cover (11-15h),Battery equivalent cycles,0.59,0.41
+Cloud cover (11-15h),Solar share of EV charging %,37.5,95.32
+Cloud cover (11-15h),Unserved critical load (Wh),0.0,0.0
+Cloud cover (11-15h),EV energy delivered (Wh),2400.0,2138.33
+Cloud cover (11-15h),EV backlog at day end (Wh),0.0,1623.34
+Demand spike (12-14h),Daytime load share (9-16h) %,38.6,49.38
+Demand spike (12-14h),Curtailed solar (Wh),3900.11,3900.11
+Demand spike (12-14h),Peak-to-average ratio,1.69,2.34
+Demand spike (12-14h),Evening peak load 17-22h (W),676.06,376.06
+Demand spike (12-14h),Battery max depth of discharge %,63.86,48.23
+Demand spike (12-14h),Battery equivalent cycles,0.59,0.43
+Demand spike (12-14h),Solar share of EV charging %,37.5,89.58
+Demand spike (12-14h),Unserved critical load (Wh),0.0,0.0
+Demand spike (12-14h),EV energy delivered (Wh),2400.0,2400.0
+Demand spike (12-14h),EV backlog at day end (Wh),0.0,1250.0
+EV surge (3x),Daytime load share (9-16h) %,36.44,48.42
+EV surge (3x),Curtailed solar (Wh),7.94,3572.11
+EV surge (3x),Peak-to-average ratio,1.32,1.75
+EV surge (3x),Evening peak load 17-22h (W),676.06,395.03
+EV surge (3x),Battery max depth of discharge %,95.0,48.23
+EV surge (3x),Battery equivalent cycles,0.88,0.43
+EV surge (3x),Solar share of EV charging %,43.59,92.15
+EV surge (3x),Unserved critical load (Wh),93.05,0.0
+EV surge (3x),EV energy delivered (Wh),6957.26,3186.64
+EV surge (3x),EV backlog at day end (Wh),2840.93,12276.72
