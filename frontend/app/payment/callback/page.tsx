@@ -94,7 +94,7 @@ function CallbackInner() {
       )}
 
       <div className="mt-5 flex gap-2">
-        <Link href="/" className="flex-1 rounded-xl bg-[#35d3ff] px-4 py-2.5 text-center text-sm font-bold text-[#05222b]">
+        <Link href="/simulation" className="flex-1 rounded-xl bg-[#35d3ff] px-4 py-2.5 text-center text-sm font-bold text-[#05222b]">
           Back to dashboard
         </Link>
         <Link href="/rider" className="rounded-xl border border-white/15 px-4 py-2.5 text-sm font-semibold text-[#9aa7b4]">

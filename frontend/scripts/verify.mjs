@@ -18,7 +18,8 @@ import { chromium } from "playwright";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const SHOTS = join(ROOT, "docs", "screenshots");
-const BASE = process.env.SOLARIS_URL || "http://localhost:3000";
+const HOME_URL = process.env.SOLARIS_HOME_URL || "http://localhost:3000";
+const BASE = process.env.SOLARIS_URL || `${HOME_URL}/simulation`;
 const API = process.env.SOLARIS_API || "http://localhost:8000";
 
 const results = [];
@@ -65,6 +66,11 @@ async function main() {
       // Backend aborts during the offline-fallback test are intentional.
       if (!r.url().includes(":8000")) failedReqs.push(`${r.url().slice(0, 120)} :: ${r.failure()?.errorText}`);
     });
+
+    // Landing page sanity check: "/" renders and links to "/simulation".
+    await page.goto(HOME_URL, { waitUntil: "domcontentloaded", timeout: 60000 });
+    await page.getByRole("link", { name: /Launch 3D simulation/i }).first().waitFor({ timeout: 20000 });
+    pass("landing page renders with simulation link");
 
     await page.goto(BASE, { waitUntil: "domcontentloaded", timeout: 60000 });
     await page.getByRole("heading", { name: "Solaris Grid AI" }).first().waitFor({ timeout: 30000 });

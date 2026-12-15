@@ -61,7 +61,7 @@ export default function RiderPage() {
             <h1 className="font-display text-lg font-bold leading-tight">Solaris e-boda charging</h1>
             <p className="text-[11px] text-[#9aa7b4]">Rider view · simulation + sandbox payments</p>
           </div>
-          <Link href="/" className="text-xs text-[#35d3ff]">Dashboard</Link>
+          <Link href="/simulation" className="text-xs text-[#35d3ff]">Dashboard</Link>
         </header>
 
         <section className="rounded-2xl border border-white/10 bg-[#0d1219] p-4">
