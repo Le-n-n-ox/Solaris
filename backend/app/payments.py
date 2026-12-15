@@ -252,6 +252,16 @@ class MpesaIn(BaseModel):
     email: str = Field(default="rider@example.com", max_length=120)
 
 
+DEFAULT_EMAIL = "rider@example.com"
+_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}$")
+
+
+def clean_email(raw: str | None) -> str:
+    """Paystack needs a valid email; fall back to a demo address instead of failing."""
+    e = (raw or "").strip()
+    return e if _EMAIL_RE.match(e) else DEFAULT_EMAIL
+
+
 def normalize_ke_phone(raw: str) -> str | None:
     """Return +2547XXXXXXXX / +2541XXXXXXXX, or None if it isn't a Kenyan mobile."""
     digits = re.sub(r"[\s\-().]", "", raw or "")
@@ -304,7 +314,7 @@ def initialize(body: InitIn) -> dict[str, Any]:
     pkg, amount_kes = _price(body.package_id)
     subunits = int(round(amount_kes * 100))
     reference = f"SOL-{uuid.uuid4().hex[:16]}"
-    email = body.email.strip() or "rider@example.com"
+    email = clean_email(body.email)
     store.insert_payment(reference, body.package_id, pkg["kwh"], pkg["kwh"] * SIM_WH_PER_KWH,
                          amount_kes, subunits, email, mode="test")
     try:
@@ -361,7 +371,7 @@ def mpesa(body: MpesaIn) -> dict[str, Any]:
     pkg, amount_kes = _price(body.package_id)
     subunits = int(round(amount_kes * 100))
     reference = f"SOL-{uuid.uuid4().hex[:16]}"
-    email = body.email.strip() or "rider@example.com"
+    email = clean_email(body.email)
     store.insert_payment(reference, body.package_id, pkg["kwh"], pkg["kwh"] * SIM_WH_PER_KWH,
                          amount_kes, subunits, email, mode="test")
     try:

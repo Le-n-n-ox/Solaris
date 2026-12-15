@@ -256,3 +256,11 @@ def test_mpesa_failed_charge(client, fake):
     assert r.status_code == 402
     assert "Insufficient funds" in r.text
     assert not state.ev["active"]
+
+
+def test_invalid_email_falls_back_to_default(client, fake):
+    # A phone number typed into the email box must not make Paystack reject the payment.
+    _init(client, "topup", email="0111818170")
+    assert fake.calls[0][2]["email"] == "rider@example.com"
+    _mpesa(client, phone="0712345678")
+    assert fake.last_charge["email"] == "rider@example.com"

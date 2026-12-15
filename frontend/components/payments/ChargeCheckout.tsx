@@ -19,6 +19,9 @@ const OFFLINE_PACKAGES = [
 ];
 const OFFLINE_PER_KWH = 40;
 
+/** True for inputs like "0712 345 678" or "+254712345678" typed into the email box. */
+const looksLikePhone = (v: string): boolean => !v.includes('@') && v.replace(/\D/g, '').length >= 9;
+
 type Phase =
   | { kind: 'idle' }
   | { kind: 'working'; text: string }
@@ -373,15 +376,33 @@ export function ChargeCheckout({ onLocalSimulate, onPaid, compact }: ChargeCheck
         </label>
       )}
 
-      <label className="flex flex-col gap-1 text-[11px] text-[#9aa7b4]">
-        Rider email (Paystack receipt)
-        <input
-          type="email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          className="rounded-lg border border-white/15 bg-black/30 px-3 py-2 text-sm text-white outline-none focus:border-[#35d3ff]"
-        />
-      </label>
+      {(method === 'card' || !canPay) && (
+        <label className="flex flex-col gap-1 text-[11px] text-[#9aa7b4]">
+          Rider email (Paystack receipt)
+          <input
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            className="rounded-lg border border-white/15 bg-black/30 px-3 py-2 text-sm text-white outline-none focus:border-[#35d3ff]"
+          />
+          {canPay && looksLikePhone(email) && (
+            <span className="text-[11px] text-[#f5b301]">
+              That looks like a phone number.{' '}
+              <button
+                type="button"
+                className="font-semibold underline"
+                onClick={() => {
+                  setPhone(email);
+                  setEmail('rider@example.com');
+                  setMethod('mpesa');
+                }}
+              >
+                Send an M-Pesa prompt to it instead
+              </button>
+            </span>
+          )}
+        </label>
+      )}
 
       {phase.kind === 'error' && (
         <div className="flex items-start gap-2 rounded-xl border border-[#ff5d5d]/40 bg-[#ff5d5d]/10 px-3 py-2 text-xs text-[#ffb3b3]">
