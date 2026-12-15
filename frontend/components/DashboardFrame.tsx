@@ -155,7 +155,7 @@ export function DashboardFrame({ children }: { children: ReactNode }) {
               </span>
             </div>
 
-            <nav aria-label="Main navigation" className="order-3 -mx-1 flex w-full gap-1 overflow-x-auto pt-1 xl:order-2 xl:mx-2 xl:w-auto xl:flex-1 xl:justify-center xl:pt-0">
+            <nav aria-label="Main navigation" className="order-3 -mx-1 flex w-full gap-1 overflow-x-auto pt-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden xl:order-2 xl:mx-2 xl:w-auto xl:flex-1 xl:justify-center xl:pt-0">
               {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
                 const active = pathname === href;
                 return (

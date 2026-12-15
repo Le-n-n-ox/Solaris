@@ -55,10 +55,12 @@ export default function OverviewPage(): React.JSX.Element {
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.7fr)_minmax(0,1fr)]">
+      {/* Top row fits the viewport between the sticky header and the fixed dock, so the 3D
+          view is never stretched by the side cards nor hidden under the dock. */}
+      <div className="grid gap-4 lg:h-[max(440px,calc(100vh_-_480px))] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.7fr)_minmax(0,1fr)]">
         {/* Centre: the 3D village (first on phones). */}
         <Reveal i={0} className="order-1 lg:order-2 lg:[&>div]:h-full">
-          <div className="panel-surface relative h-[52vh] min-h-[340px] overflow-hidden rounded-3xl lg:h-full lg:min-h-[560px]">
+          <div className="panel-surface relative h-[52vh] min-h-[340px] overflow-hidden rounded-3xl lg:h-full lg:min-h-0">
             <VillageScene snap={s.snap} autoRotate={s.autoRotate && !s.tourRunning} camGoal={s.camGoal} onFocus={s.focusOn} />
             <span className="font-body pointer-events-none absolute top-3 left-3 rounded-md border border-[rgb(var(--fg-rgb)/0.1)] bg-black/55 px-2 py-1 text-[11px] text-[#e9f3e4] backdrop-blur-md">
               Drag to orbit · click a building to focus
@@ -67,7 +69,7 @@ export default function OverviewPage(): React.JSX.Element {
         </Reveal>
 
         {/* Left: Energy + Community */}
-        <div className="order-2 grid gap-4 sm:grid-cols-2 lg:order-1 lg:flex lg:flex-col">
+        <div className="order-2 grid gap-4 sm:grid-cols-2 lg:order-1 lg:flex lg:min-h-0 lg:flex-col">
           <Reveal i={1} className="flex lg:flex-1 [&>a]:w-full">
             <ChartCard href="/simulation/energy" eyebrow="Energy" title="Solar vs load" stat={<span className="font-display text-sm font-semibold text-[color-mix(in_srgb,#f5b301_60%,var(--c-text))]"><AnimatedNumber value={s.snap.solarW} /> W</span>}>
               <EnergyMini history={history} />
@@ -81,7 +83,7 @@ export default function OverviewPage(): React.JSX.Element {
         </div>
 
         {/* Right: Insights */}
-        <div className="order-3 grid gap-4 sm:grid-cols-2 lg:flex lg:flex-col">
+        <div className="order-3 grid gap-4 sm:grid-cols-2 lg:flex lg:min-h-0 lg:flex-col">
           <Reveal i={3} className="flex lg:flex-1 [&>a]:w-full">
             <ChartCard href="/simulation/insights" eyebrow="Insights" title="60-min AI forecast" stat={<span className="font-body text-[10px] text-[var(--c-muted)]">{s.forecastMape === null ? 'MAPE —' : `MAPE ${s.forecastMape.toFixed(1)}%`}</span>}>
               <ForecastMini forecast={forecast} />
