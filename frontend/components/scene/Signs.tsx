@@ -131,6 +131,10 @@ export const Signs = memo(function Signs() {
         ],
         '#1a3f8f',
       ),
+      lipa: signTexture(360, 220, '#2e9e44', [
+        { text: 'Lipa na', size: 56, color: '#ffffff', weight: 700 },
+        { text: 'M-PESA', size: 84, color: '#ffffff' },
+      ]),
       ebodaSign: signTexture(1100, 140, '#00838f', [
         { text: '⚡ E-BODA CHARGING · Kuchaji Pikipiki', size: 70, color: '#ffffff' },
       ]),
@@ -151,7 +155,7 @@ export const Signs = memo(function Signs() {
 
       <group position={OFF.clinic}>
       {/* Clinic signboard on two posts, angled toward the road. */}
-      <group position={[8.9, 0, -3.25]} rotation={[0, 0.7, 0]}>
+      <group position={[9.4, 0, -1.7]} rotation={[0, 0.5, 0]}>
         {[-0.75, 0.75].map((x) => (
           <mesh key={x} position={[x, 0.75, -0.04]} castShadow>
             <cylinderGeometry args={[0.04, 0.04, 1.5, 6]} />
@@ -177,6 +181,8 @@ export const Signs = memo(function Signs() {
       {/* E-boda canopy fascia sign (front edge of the shade roof). */}
       <group position={OFF.ev}>
         <Board tex={tex.ebodaSign} w={4.4} h={0.56} position={[0.9, 2.36, 9.52]} />
+        {/* "Lipa na M-PESA" sticker on the charger pillar (ties to the payment demo). */}
+        <Board tex={tex.lipa} w={0.36} h={0.22} position={[0, 0.82, 8.27]} />
       </group>
     </group>
   );

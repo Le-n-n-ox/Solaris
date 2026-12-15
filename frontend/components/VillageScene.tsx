@@ -48,6 +48,7 @@ import type { SimSnapshot } from './scene/types';
 import { Savanna } from './scene/Savanna';
 import { Signs } from './scene/Signs';
 import { OFF, S } from './scene/layout';
+import { BatteryHut, ChargerStation, ClinicDressing, HomeHouse, ShopDressing } from './scene/Props';
 
 export type CamGoal = {
   pos: [number, number, number];
@@ -301,9 +302,9 @@ const POLE_SPOTS: Array<[number, number]> = [
   [6, 5],
 ];
 
-const HOME_XS = [6, 8.4, 10.8];
-const HOME_WALLS = [0xd7a86e, 0x4fa3a3, 0xe8dcc8];
-const HOME_ROOFS = [0x8d4b2a, 0x6d6d6d, 0x8d4b2a];
+const HOME_XS = [5.6, 8.4, 11.2];
+const HOME_ROOFS = [0x2e7d32, 0x1f5fb4, 0xb23a2a];
+const HOME_BANDS = [0x1f5fb4, 0x2e7d32, 0xb23a2a];
 
 /** E-boda ride path endpoints (x, z): staging corner → charger park spot. */
 const BODA_PARK: [number, number] = [1.8, 8.3];
@@ -312,10 +313,11 @@ const POST_TOP: [number, number, number] = [0, 1.9, 8];
 const EV_STATE_COL = new THREE.Color(0x00e5ff);
 const CABLE_PTS = 8;
 
-const PANEL_SPOTS: Array<[number, number]> = Array.from({ length: 6 }, (__, i) => [
-  -10 + (i % 3) * 2.2,
-  -5 + Math.floor(i / 3) * 1.8,
-]);
+/* Solar farm: 3 long rows × 5 panels on white frames (like a real mini-grid array). */
+const PANEL_ROW_Z = [-5.8, -4.0, -2.2];
+const PANEL_COL_X = [-10.6, -9.3, -8.0, -6.7, -5.4];
+const PANEL_SPOTS: Array<[number, number]> = PANEL_ROW_Z.flatMap((z) => PANEL_COL_X.map((x): [number, number] => [x, z]));
+const PANEL_TILT = -0.45;
 
 /**
  * Everything that never moves. `memo` + stable props = renders exactly once,
@@ -338,7 +340,7 @@ const StaticWorld = memo(function StaticWorld({ onFocus }: { onFocus: (key: Focu
       <group position={OFF.solar}>
       {/* Solar array: 6 tilted panels near (-8, 1.2, -4), instanced. */}
       <Instances limit={PANEL_SPOTS.length} castShadow receiveShadow frustumCulled={false}>
-        <boxGeometry args={[2, 0.1, 1.4]} />
+        <boxGeometry args={[1.24, 0.06, 1.5]} />
         <meshStandardMaterial
           color={0x16307c}
           metalness={0.2}
@@ -348,46 +350,45 @@ const StaticWorld = memo(function StaticWorld({ onFocus }: { onFocus: (key: Focu
           ref={panelGlintMat}
         />
         {PANEL_SPOTS.map(([x, z]) => (
-          <Instance key={`${x},${z}`} position={[x, 1.2, z]} rotation={[-0.5, 0, 0]} />
+          <Instance key={`${x},${z}`} position={[x, 1.0, z]} rotation={[PANEL_TILT, 0, 0]} />
         ))}
       </Instances>
       {/* Cell divider cross per panel (reads as cell gaps). */}
       <Instances limit={PANEL_SPOTS.length} frustumCulled={false}>
-        <boxGeometry args={[0.045, 0.115, 1.42]} />
+        <boxGeometry args={[0.03, 0.075, 1.52]} />
         <meshStandardMaterial color={0x0a1f4d} roughness={0.4} />
         {PANEL_SPOTS.map(([x, z]) => (
-          <Instance key={`v${x},${z}`} position={[x, 1.2, z]} rotation={[-0.5, 0, 0]} />
+          <Instance key={`v${x},${z}`} position={[x, 1.0, z]} rotation={[PANEL_TILT, 0, 0]} />
         ))}
       </Instances>
       <Instances limit={PANEL_SPOTS.length} frustumCulled={false}>
-        <boxGeometry args={[2.02, 0.115, 0.045]} />
+        <boxGeometry args={[1.26, 0.075, 0.03]} />
         <meshStandardMaterial color={0x0a1f4d} roughness={0.4} />
         {PANEL_SPOTS.map(([x, z]) => (
-          <Instance key={`h${x},${z}`} position={[x, 1.2, z]} rotation={[-0.5, 0, 0]} />
+          <Instance key={`h${x},${z}`} position={[x, 1.0, z]} rotation={[PANEL_TILT, 0, 0]} />
         ))}
       </Instances>
-      {/* Mounting rails + legs. */}
-      {[-4.6, -3.6].map((z) => (
-        <mesh key={`rail${z}`} position={[-7.8, 0.55, z]} castShadow>
-          <boxGeometry args={[6.6, 0.12, 0.12]} />
-          <meshStandardMaterial color={0x9aa7b4} metalness={0.25} roughness={0.45} />
+      {/* White galvanised frames: one long rail under each row + front/back legs. */}
+      {PANEL_ROW_Z.map((z) => (
+        <mesh key={`rail${z}`} position={[-8, 0.95, z]} castShadow>
+          <boxGeometry args={[6.7, 0.07, 0.07]} />
+          <meshStandardMaterial color={0xe8ecef} metalness={0.35} roughness={0.4} />
         </mesh>
       ))}
-      {[-10.4, -5.2].map((x) =>
-        [-4.6, -3.6].map((z) => (
-          <mesh key={`leg${x},${z}`} position={[x, 0.27, z]} castShadow>
-            <boxGeometry args={[0.12, 0.55, 0.12]} />
-            <meshStandardMaterial color={0x78909c} metalness={0.2} roughness={0.5} />
-          </mesh>
-        )),
-      )}
+      <Instances limit={PANEL_ROW_Z.length * 8} castShadow frustumCulled={false}>
+        <boxGeometry args={[0.06, 1, 0.06]} />
+        <meshStandardMaterial color={0xe8ecef} metalness={0.35} roughness={0.4} />
+        {PANEL_ROW_Z.flatMap((z) =>
+          [-11.2, -9.3, -6.7, -4.8].flatMap((x) => [
+            <Instance key={`lf${x},${z}`} position={[x, 0.66, z + 0.6]} scale={[1, 1.32, 1]} />,
+            <Instance key={`lb${x},${z}`} position={[x, 0.34, z - 0.6]} scale={[1, 0.68, 1]} />,
+          ]),
+        )}
+      </Instances>
       </group>
       <group position={OFF.battery}>
-      {/* Battery hut shell (the glowing charge bar lives in Dynamics). */}
-      <mesh position={[-8, 1.1, 4]} castShadow receiveShadow>
-        <boxGeometry args={[1.8, 2.2, 1.4]} />
-        <meshStandardMaterial color={0x90a4ae} transparent opacity={0.25} roughness={0.4} />
-      </mesh>
+      {/* Battery hut + white rack cabinet (the glowing charge bar lives in Dynamics). */}
+      <BatteryHut />
       </group>
       {/* ESP32 hub box (the blinking LED lives in HubLed). */}
       <mesh position={[0, 0.3, 0]} castShadow receiveShadow>
@@ -435,6 +436,8 @@ const StaticWorld = memo(function StaticWorld({ onFocus }: { onFocus: (key: Focu
           </mesh>
         )),
       )}
+      {/* Blue band, veranda floor, doors, benches, banana plants, thatched hut. */}
+      <ClinicDressing />
       {/* Water tank on a stand (the doc mentions water pumping). */}
       {[-0.5, 0.5].map((dx) =>
         [-0.5, 0.5].map((dz) => (
@@ -456,41 +459,16 @@ const StaticWorld = memo(function StaticWorld({ onFocus }: { onFocus: (key: Focu
       <group position={OFF.homes}>
       {/* Homes shells + roofs + doors (varied colors). */}
       {HOME_XS.map((x, i) => (
-        <group key={x}>
-          <mesh position={[x, 0.7, 0]} castShadow receiveShadow>
-            <boxGeometry args={[1.7, 1.4, 1.7]} />
-            <meshStandardMaterial color={HOME_WALLS[i]} roughness={0.9} />
-          </mesh>
-          <mesh position={[x, 1.9, 0]} rotation={[0, Math.PI / 4, 0]} castShadow>
-            <coneGeometry args={[1.4, 1, 4]} />
-            <meshStandardMaterial color={HOME_ROOFS[i]} roughness={0.9} />
-          </mesh>
-          <mesh position={[x - 0.55, 0.45, 0.86]}>
-            <boxGeometry args={[0.5, 0.9, 0.06]} />
-            <meshStandardMaterial color={0x4a2f1d} roughness={0.9} />
-          </mesh>
-        </group>
+        <HomeHouse key={x} x={x} band={HOME_BANDS[i]} roof={HOME_ROOFS[i]} />
       ))}
       </group>
       <group position={OFF.shops}>
       {/* Shops body + painted sign, awnings, crates. */}
       <mesh position={[8, 1, 6]} castShadow receiveShadow>
         <boxGeometry args={[4.5, 2, 2.5]} />
-        <meshStandardMaterial color={0xffb74d} roughness={0.85} />
+        <meshStandardMaterial color={0xf2efe6} roughness={0.85} />
       </mesh>
-      <mesh position={[8, 1.78, 7.26]}>
-        <boxGeometry args={[2.4, 0.4, 0.06]} />
-        <meshStandardMaterial color={0xf5f5f5} roughness={0.8} />
-      </mesh>
-      {[
-        { x: 7, c: 0xc62828 },
-        { x: 9, c: 0x1565c0 },
-      ].map(({ x, c }) => (
-        <mesh key={x} position={[x, 1.52, 7.62]} rotation={[0.42, 0, 0]} castShadow>
-          <boxGeometry args={[1.7, 0.05, 0.95]} />
-          <meshStandardMaterial color={c} roughness={0.85} />
-        </mesh>
-      ))}
+      <ShopDressing />
       {[
         [6.1, 0.25, 7.9],
         [6.68, 0.25, 7.8],
@@ -512,8 +490,8 @@ const StaticWorld = memo(function StaticWorld({ onFocus }: { onFocus: (key: Focu
       {[-0.9, 2.7].map((x) =>
         [7.3, 9.1].map((z) => (
           <mesh key={`${x},${z}`} position={[x, 1.3, z]} castShadow>
-            <cylinderGeometry args={[0.06, 0.06, 2.6, 6]} />
-            <meshStandardMaterial color={0x37474f} roughness={0.7} />
+            <cylinderGeometry args={[0.05, 0.05, 2.6, 8]} />
+            <meshStandardMaterial color={0xd5dade} roughness={0.35} metalness={0.5} />
           </mesh>
         )),
       )}
@@ -521,6 +499,7 @@ const StaticWorld = memo(function StaticWorld({ onFocus }: { onFocus: (key: Focu
         <boxGeometry args={[4.4, 0.12, 2.6]} />
         <meshStandardMaterial color={0xdfe4e8} roughness={0.5} metalness={0.3} />
       </mesh>
+      <ChargerStation />
       </group>
       {/* Invisible click proxies: generous hit boxes so judges can't miss thin
           parts (panel gaps, charger post). Sole click handlers — the visible
@@ -1200,12 +1179,46 @@ const Flows = memo(function Flows() {
     },
     [cables],
   );
+  // Festoon string lights: coloured bulbs hung just under every cable.
+  const bulbs = useMemo(() => {
+    const pts: THREE.Vector3[] = [];
+    curves.forEach((c) => {
+      const n = Math.max(4, Math.round(c.getLength() / 0.9));
+      for (let k = 1; k < n; k += 1) pts.push(c.getPoint(k / n).add(new THREE.Vector3(0, -0.13, 0)));
+    });
+    const g = new THREE.SphereGeometry(0.075, 8, 6);
+    const m = new THREE.MeshBasicMaterial({ toneMapped: false });
+    const im = new THREE.InstancedMesh(g, m, pts.length);
+    const palette = [0xffd54f, 0xff5252, 0x42a5f5, 0x66bb6a, 0xfff3e0];
+    const o = new THREE.Object3D();
+    const col = new THREE.Color();
+    pts.forEach((pt, i) => {
+      o.position.copy(pt);
+      o.updateMatrix();
+      im.setMatrixAt(i, o.matrix);
+      im.setColorAt(i, col.setHex(palette[i % palette.length]));
+    });
+    im.instanceMatrix.needsUpdate = true;
+    if (im.instanceColor !== null) im.instanceColor.needsUpdate = true;
+    im.frustumCulled = false;
+    return im;
+  }, [curves]);
+  useEffect(
+    () => () => {
+      bulbs.geometry.dispose();
+      (bulbs.material as THREE.Material).dispose();
+      bulbs.dispose();
+    },
+    [bulbs],
+  );
   const phases = useRef<number[]>([0, 0, 0, 0, 0, 0]);
   const speeds = useRef<number[]>([0, 0, 0, 0, 0, 0]);
   const dummy = useMemo(() => new THREE.Object3D(), []);
 
   useFrame((_, rawDt) => {
     const dt = Math.min(rawDt, 0.1);
+    // Bulbs: soft coloured glass by day, glowing (bloom) at night.
+    (bulbs.material as THREE.MeshBasicMaterial).color.setScalar(0.7 + smoothSky.nightK * 1.1);
     for (let i = 0; i < FLOW_COUNT; i += 1) {
       const w = smoothScene[FLOW_DEFS[i].key];
       const target = Math.abs(w) > 2 ? Math.sign(w) * (0.3 + Math.abs(w) / 400) : 0;
@@ -1227,6 +1240,7 @@ const Flows = memo(function Flows() {
   return (
     <group>
       <primitive object={cables} />
+      <primitive object={bulbs} />
       <primitive object={mesh} />
     </group>
   );
