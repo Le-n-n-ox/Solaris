@@ -144,6 +144,8 @@ PUBLIC_BASE_URL=                  # optional; a running ngrok tunnel is auto-det
   (`/payment/callback`) and **Test Webhook URL** (`/api/pay/webhook`).
 - The webhook verifies `x-paystack-signature` (HMAC-SHA512). Fulfilment is idempotent,
   and the server computes every price.
+- **M-Pesa prompt:** enter a phone number and Paystack sends the PIN prompt (STK push).
+  In the sandbox, the test number `0710 000 000` approves instantly.
 - If there's no internet, **Simulate payment (offline demo)** keeps the demo working,
   clearly labelled.
 - Full setup, test cards and URLs: [PAYSTACK_SETUP.md](PAYSTACK_SETUP.md).

@@ -44,10 +44,23 @@ if (-not (Test-Path (Join-Path $frontend "node_modules\.package-lock.json"))) {
   npm install --prefix $frontend --no-audit --no-fund
 }
 
-# --- frontend build (only if missing) ---
-if (-not (Test-Path (Join-Path $frontend ".next\BUILD_ID"))) {
-  Write-Host "Building frontend (one-time)..." -ForegroundColor Cyan
-  npm run build --prefix $frontend
+# --- frontend build (if missing, or if the source changed since the last build) ---
+$buildId = Join-Path $frontend ".next\BUILD_ID"
+$needBuild = -not (Test-Path $buildId)
+if (-not $needBuild) {
+  $built = (Get-Item $buildId).LastWriteTime
+  $srcDirs = @("app", "components", "lib", "types") | ForEach-Object { Join-Path $frontend $_ } | Where-Object { Test-Path $_ }
+  $newer = Get-ChildItem -Path $srcDirs -Recurse -File -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -gt $built } | Select-Object -First 1
+  $cfgNewer = (Get-Item (Join-Path $frontend "next.config.ts")).LastWriteTime -gt $built
+  $needBuild = [bool]$newer -or $cfgNewer
+}
+if ($needBuild) {
+  if (Test-Url "http://127.0.0.1:3000/") {
+    Write-Host "Frontend code changed, but a server is already running on :3000. Close it and re-run to rebuild." -ForegroundColor Yellow
+  } else {
+    Write-Host "Building frontend..." -ForegroundColor Cyan
+    npm run build --prefix $frontend
+  }
 }
 
 # --- start servers (skip if already up) ---

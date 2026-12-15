@@ -34,6 +34,8 @@ class FakePaystack:
     def __init__(self) -> None:
         self.calls: list[tuple[str, str, dict | None]] = []
         self.verify_data: dict = {}
+        self.charge_data: dict = {"status": "pay_offline", "display_text": "Please complete authorization process on your mobile phone"}
+        self.last_charge: dict | None = None
 
     def __call__(self, method, path, payload=None):
         self.calls.append((method, path, payload))
@@ -43,6 +45,9 @@ class FakePaystack:
                 "authorization_url": "https://checkout.paystack.com/AC_test"}}
         if path.startswith("/transaction/verify/"):
             return {"status": True, "data": self.verify_data}
+        if path == "/charge":
+            self.last_charge = payload
+            return {"status": True, "data": {"reference": payload["reference"], **self.charge_data}}
         raise AssertionError(path)
 
 
@@ -191,3 +196,63 @@ def test_secret_never_in_responses(client, path):
     assert r.status_code == 200
     assert FAKE_SK not in r.text
     assert "sk_test_" not in r.text and "sk_live_" not in r.text
+
+
+# -- M-Pesa STK push --------------------------------------------------------
+def _mpesa(client, phone="0712 345 678", package="topup"):
+    return client.post("/payments/mpesa", json={"package_id": package, "phone": phone})
+
+
+def test_mpesa_invalid_phone_rejected(client, fake):
+    r = _mpesa(client, phone="12345")
+    assert r.status_code == 400
+    assert fake.calls == []
+
+
+def test_mpesa_prompt_then_webhook_fulfils_once(client, fake):
+    r = _mpesa(client)
+    assert r.status_code == 200, r.text
+    out = r.json()
+    assert out["paystack_status"] == "pay_offline"
+    assert out["payment"]["status"] == "pending"
+    sent = fake.last_charge
+    assert sent["mobile_money"] == {"phone": "+254712345678", "provider": "mpesa"}
+    assert sent["currency"] == "KES" and sent["amount"] == str(store.get_payment(out["reference"])["amount_subunits"])
+    # Full number is never echoed back to the browser.
+    assert "712345678" not in r.text and out["phone"].endswith("678")
+    assert not state.ev["active"]
+
+    ref = out["reference"]
+    amount = store.get_payment(ref)["amount_subunits"]
+    body = _event(ref, amount)
+    hdr = {"x-paystack-signature": _sign(body)}
+    assert client.post("/payments/webhook", content=body, headers=hdr).json()["fulfilled_now"] is True
+    assert state.ev["active"]
+    assert client.post("/payments/webhook", content=body, headers=hdr).json()["fulfilled_now"] is False
+
+
+def test_mpesa_pending_verify_stays_pending(client, fake):
+    ref = _mpesa(client).json()["reference"]
+    fake.verify_data = {"status": "ongoing", "amount": 0, "currency": "KES"}
+    v = client.get(f"/payments/verify/{ref}").json()
+    assert v["payment"]["status"] == "pending" and not state.ev["active"]
+
+
+def test_mpesa_instant_success_fulfils(client, fake):
+    fake.charge_data = {"status": "success"}
+    per_kwh = payments.current_pricing()["price_per_kwh_kes"]
+    fake.verify_data = {"status": "success", "amount": int(round(1.0 * per_kwh * 100)), "currency": "KES"}
+    out = _mpesa(client, phone="+254 710 000 000").json()
+    # Paystack's test number approves instantly: /mpesa confirms and charges in one call.
+    assert out["payment"]["status"] == "paid" and out["payment"]["fulfilled_by"] == "mpesa"
+    assert state.ev["active"]
+    again = client.get(f"/payments/verify/{out['reference']}").json()
+    assert again["fulfilled_now"] is False
+
+
+def test_mpesa_failed_charge(client, fake):
+    fake.charge_data = {"status": "failed", "gateway_response": "Insufficient funds"}
+    r = _mpesa(client)
+    assert r.status_code == 402
+    assert "Insufficient funds" in r.text
+    assert not state.ev["active"]

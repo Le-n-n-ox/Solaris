@@ -13,6 +13,8 @@ Go to Paystack Dashboard → **Settings → API Keys & Webhooks**, make sure the
 | **Test Callback URL** | `https://barometer-swerve-yearly.ngrok-free.dev/payment/callback` |
 | **Test Webhook URL** | `https://barometer-swerve-yearly.ngrok-free.dev/api/pay/webhook` |
 
+The webhook matters most for M-Pesa, because the rider approves on their phone, away from the browser.
+
 Click **Save changes**.
 
 - **This ngrok address is fixed.** It was verified on 2026-12-15 by restarting the tunnel and getting the same URL. You only need to paste it once.
@@ -20,7 +22,22 @@ Click **Save changes**.
 - **Webhook URL:** where Paystack's servers confirm the payment directly, even if the rider closes the browser. Every request must carry a valid `x-paystack-signature` (HMAC-SHA512 of the raw body, using the secret key); anything else gets 401.
 - **Each transaction also sends its own `callback_url`.** It uses the tunnel when ngrok is running and `http://localhost:3000/payment/callback` when it isn't, so the in-dashboard popup works on the laptop even without the tunnel.
 
-## 2. Keys (`.env` in the project root, never committed)
+## 2. M-Pesa prompt to a phone number (STK push)
+
+Choose the **M-Pesa prompt** tab, enter a Kenyan number in any common format (`0712 345 678`, `+254712345678`, `254712…` or `0110…`), and press **Send M-Pesa prompt**:
+
+1. The backend calls Paystack `POST /charge` with `mobile_money: { phone: "+2547…", provider: "mpesa" }` and `currency: "KES"`. The server computes the amount.
+2. If Paystack answers **`pay_offline`**, the rider gets the M-Pesa PIN prompt on their phone. The app shows "M-Pesa prompt sent to +254 712 *** 678" with a 3-minute countdown (Paystack's limit is 180 s).
+3. **Approval arrives** through the signed `charge.success` webhook, which starts the charge, and the app also checks with Paystack every 3 s. Once confirmed, the screen shows **Paid ✓** and the e-boda rides in. A late approval still starts the charge, through the webhook.
+4. **If Paystack answers `success` immediately,** the backend confirms it with Paystack and starts the charge in the same request. Paystack's sandbox test number does this.
+5. **If Paystack answers `failed`,** the app shows Paystack's reason, e.g. "Insufficient funds".
+
+**Sandbox behaviour (important):**
+- **Paystack's test number `0710 000 000` (`+254 710 000 000`) approves instantly, with no prompt.** Verified live on 2026-12-15 against your test keys: status `success`, channel `mobile_money`, "Approved". There's a one-click link to it under the phone field.
+- **Paystack's docs don't say whether test mode sends a real PIN prompt to a real phone.** Try your own number. If no prompt arrives, that is the sandbox, not the app: real STK prompts generally need **live** keys and an activated Paystack business. The app would then show the countdown and time out after 3 minutes without charging.
+- **The full phone number is never sent back to the browser or stored.** Only a masked version is shown.
+
+## 3. Keys (`.env` in the project root, never committed)
 
 ```text
 PAYSTACK_SECRET_KEY=sk_test_...   # backend only
@@ -28,9 +45,11 @@ PAYSTACK_PUBLIC_KEY=pk_test_...   # the only key the browser may see
 PUBLIC_BASE_URL=                  # optional; the backend auto-detects a running ngrok tunnel
 ```
 
+Variable names must not contain spaces. `TEST SECRET KEY = …` is silently skipped by the `.env` parser, which is why those lines were renamed to the names above.
+
 The backend reads `.env` on every payment call, so adding or changing keys needs no restart. If your variables have different names, any variable containing both `PAYSTACK` and `SECRET` (or `PUBLIC`) is picked up.
 
-## 3. Run the demo with payments
+## 4. Run the demo with payments
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\start.ps1 -Public
@@ -41,16 +60,16 @@ This starts the backend, the frontend and an ngrok tunnel to port 3000, then pri
 - **Dashboard:** press **C**, click **Pay & charge** in the header, or use the button in the EV panel.
 - **Rider page:** open `/rider`. On a phone, use `https://barometer-swerve-yearly.ngrok-free.dev/rider`. On a free ngrok plan, the first visit from a browser shows an ngrok warning page; click **Visit Site**.
 
-## 4. Test payment details (from paystack.com/docs/payments/test-payments)
+## 5. Test payment details (from paystack.com/docs/payments/test-payments)
 
 | Method | Details |
 |---|---|
 | Card, no validation (easiest) | `4084 0840 8408 4081`, any future expiry (e.g. 12/30), CVV `408` |
 | Card with PIN + OTP | `5060 6666 6666 6666 666`, CVV `123`, PIN `1234`, OTP `123456` |
-| M-Pesa (mobile money) | `+254 710 000 000`, no PIN/OTP |
+| M-Pesa prompt (sandbox) | `0710 000 000` / `+254 710 000 000`: approves instantly, no PIN |
 | Declined card (to show failure) | `4084 0800 0000 5408`, CVV `001` |
 
-## 5. How it works
+## 6. How it works
 
 ```
 Rider picks package → POST /api/pay/initialize ──► FastAPI /payments/initialize
@@ -78,7 +97,7 @@ Mismatches are marked `Rejected` and never start a charge.
 
 The demonstrator is scaled, so 1 kWh sold = 100 Wh simulated.
 
-## 6. Offline fallback (no internet at the venue)
+## 7. Offline fallback (no internet at the venue)
 
 When Paystack or the backend can't be reached, the dialog shows **Simulate payment (offline demo)**.
 - **Backend up:** it records a `SIM-…` payment, labelled *Simulated*, that never counts as revenue.
@@ -86,14 +105,16 @@ When Paystack or the backend can't be reached, the dialog shows **Simulate payme
 
 Either way the bike still rides in and charges, and the UI never claims money moved.
 
-## 7. Verification done (2026-12-15)
+## 8. Verification done (2026-12-15)
 
 - **Backend pytest (15 payment tests):** signature required (missing or wrong → 401); duplicate webhook, webhook then verify, and verify then webhook each fulfil exactly once; amount mismatch rejected on both paths; price computed on the server; live keys refused; simulated payments labelled; no secret in any response.
 - **Through the Next.js proxy and the public ngrok URL:** a signed `charge.success` was accepted and started a charge, a duplicate was ignored, and a tampered body got 401.
 - **Browser (Playwright, `frontend/scripts/verify-payments.mjs`):** pay dialog, rider page and callback page render with no console errors. Screenshots are in `docs/screenshots/10-…12-…`.
-- **Not yet run when this was written: a real Paystack test transaction.** The Paystack keys were not in `.env` yet. After adding them, follow §3 and §4 once to confirm.
+- **Live sandbox, real Paystack test keys:** an M-Pesa charge to the test number was approved, confirmed, and started the e-boda charge. Run in the browser on the rider page with `frontend/scripts/verify-mpesa.mjs`; screenshots `13-…14-…`.
+- **Waiting-for-approval screen** (`pay_offline` → countdown → Paid ✓) checked in the browser with a mocked Paystack reply (screenshot `15-…`), and covered by pytest. 5 M-Pesa tests: invalid number rejected, prompt then webhook fulfils once, pending stays pending, instant success, failure reason shown.
+- **Not tested: a real phone receiving a sandbox prompt.** It depends on Paystack (see §2).
 
-## 8. Known issues
+## 9. Known issues
 
 - **The checkout popup is loaded from Paystack's servers,** so real (test) payments need internet. The simulate button covers offline demos.
 - **ngrok free tier:** first-time browser visitors see ngrok's warning page. Webhooks are not affected, because Paystack is not a browser.

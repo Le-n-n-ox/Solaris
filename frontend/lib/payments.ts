@@ -52,6 +52,18 @@ export interface InitResult {
   package_label: string;
 }
 
+export interface MpesaResult {
+  reference: string;
+  phone: string; // masked, e.g. "+254712 *** 678"
+  amount_kes: number;
+  kwh: number;
+  package_label: string;
+  paystack_status: string;
+  display_text: string;
+  timeout_s: number;
+  payment: Payment;
+}
+
 export interface PaymentList {
   payments: Payment[];
   totals: {
@@ -120,7 +132,9 @@ export const payApi = {
   initialize: (packageId: string, email: string) =>
     call<InitResult>("/initialize", { method: "POST", body: JSON.stringify({ package_id: packageId, email }) }),
   verify: (reference: string) =>
-    call<{ payment: Payment; fulfilled_now: boolean; paystack_status?: string }>(`/verify/${encodeURIComponent(reference)}`),
+    call<{ payment: Payment; fulfilled_now: boolean; paystack_status?: string; message?: string | null }>(`/verify/${encodeURIComponent(reference)}`),
+  mpesa: (packageId: string, phone: string, email: string) =>
+    call<MpesaResult>("/mpesa", { method: "POST", body: JSON.stringify({ package_id: packageId, phone, email }) }, 30000),
   simulate: (packageId: string, email: string) =>
     call<{ payment: Payment; fulfilled_now: boolean }>("/simulate", {
       method: "POST",

@@ -1,7 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
-import { CheckCircle2, CircleAlert, CreditCard, FlaskConical, Leaf, Loader2, Moon, PlugZap, Smartphone } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { CheckCircle2, CircleAlert, CreditCard, FlaskConical, Leaf, Loader2, Moon, PhoneCall, PlugZap, Smartphone } from 'lucide-react';
 import {
   kes,
   openPaystackPopup,
@@ -22,6 +22,7 @@ const OFFLINE_PER_KWH = 40;
 type Phase =
   | { kind: 'idle' }
   | { kind: 'working'; text: string }
+  | { kind: 'waiting'; reference: string; phone: string; text: string; until: number }
   | { kind: 'done'; payment: Payment; local?: boolean }
   | { kind: 'error'; text: string; offline: boolean };
 
@@ -37,8 +38,22 @@ export function ChargeCheckout({ onLocalSimulate, onPaid, compact }: ChargeCheck
   const [cfg, setCfg] = useState<PayConfig | null>(null);
   const [backendDown, setBackendDown] = useState(false);
   const [pkg, setPkg] = useState('topup');
-  const [email, setEmail] = useState('rider@solaris-demo.test');
+  const [email, setEmail] = useState('rider@example.com');
   const [phase, setPhase] = useState<Phase>({ kind: 'idle' });
+  const [method, setMethod] = useState<'mpesa' | 'card'>('mpesa');
+  const [phone, setPhone] = useState('');
+  const [now, setNow] = useState(() => Date.now());
+  const pollToken = useRef(0);
+
+  // Countdown tick while an M-Pesa prompt is open.
+  useEffect(() => {
+    if (phase.kind !== 'waiting') return;
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [phase.kind]);
+  useEffect(() => () => {
+    pollToken.current++; // stop polling on unmount
+  }, []);
 
   const loadConfig = useCallback(async () => {
     try {
@@ -106,6 +121,44 @@ export function ChargeCheckout({ onLocalSimulate, onPaid, compact }: ChargeCheck
       setPhase({ kind: 'error', text: err.message, offline: err.offline });
     }
   }, [pkg, email, verify]);
+
+  /** M-Pesa STK push: Paystack sends the PIN prompt to the rider's phone; we wait for approval. */
+  const payMpesa = useCallback(async () => {
+    const token = ++pollToken.current;
+    setPhase({ kind: 'working', text: 'Sending M-Pesa prompt…' });
+    try {
+      const r = await payApi.mpesa(pkg, phone, email);
+      if (r.payment.status === 'paid') return finish(r.payment);
+      const until = Date.now() + r.timeout_s * 1000;
+      setNow(Date.now());
+      setPhase({ kind: 'waiting', reference: r.reference, phone: r.phone, text: r.display_text, until });
+      // Paystack confirms via the signed webhook (which starts charging) and verify; poll both through verify.
+      while (pollToken.current === token && Date.now() < until + 15000) {
+        await new Promise((res) => setTimeout(res, 3000));
+        if (pollToken.current !== token) return;
+        try {
+          const v = await payApi.verify(r.reference);
+          if (v.payment.status === 'paid') return finish(v.payment);
+          if (v.payment.status === 'failed' || v.payment.status === 'mismatch') {
+            return setPhase({ kind: 'error', text: v.message ? `M-Pesa: ${v.message}` : 'The M-Pesa payment was not completed.', offline: false });
+          }
+        } catch {
+          /* transient: keep waiting until the timeout */
+        }
+      }
+      if (pollToken.current === token) {
+        setPhase({ kind: 'error', text: 'No approval within 3 minutes. If the rider approved late, the charge starts automatically when Paystack confirms.', offline: false });
+      }
+    } catch (e) {
+      const err = e instanceof PayError ? e : new PayError('M-Pesa request failed.', false);
+      setPhase({ kind: 'error', text: err.message, offline: err.offline });
+    }
+  }, [pkg, phone, email, finish]);
+
+  const cancelWaiting = useCallback(() => {
+    pollToken.current++;
+    setPhase({ kind: 'idle' });
+  }, []);
 
   const simulate = useCallback(async () => {
     setPhase({ kind: 'working', text: 'Recording simulated payment…' });
@@ -198,6 +251,27 @@ export function ChargeCheckout({ onLocalSimulate, onPaid, compact }: ChargeCheck
     );
   }
 
+  if (phase.kind === 'waiting') {
+    const left = Math.max(0, Math.ceil((phase.until - now) / 1000));
+    return (
+      <div className="flex flex-col items-center gap-3 rounded-xl border border-[#3ddc84]/40 bg-[#3ddc84]/[0.06] p-5 text-center">
+        <span className="relative flex h-14 w-14 items-center justify-center rounded-full bg-[#3ddc84]/15">
+          <span className="absolute inset-0 animate-ping rounded-full bg-[#3ddc84]/20" aria-hidden />
+          <PhoneCall size={26} className="text-[#3ddc84]" aria-hidden />
+        </span>
+        <div className="font-display text-base font-semibold">M-Pesa prompt sent to {phase.phone}</div>
+        <p className="text-xs leading-snug text-[#9aa7b4]">{phase.text}</p>
+        <div className="flex items-center gap-2 text-xs text-[#9aa7b4] tabular-nums">
+          <Loader2 size={13} className="animate-spin" aria-hidden /> Waiting for approval · {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}
+        </div>
+        <p className="text-[10px] text-[#9aa7b4]/80">Ref {phase.reference} · Paystack TEST MODE</p>
+        <button type="button" onClick={cancelWaiting} className="rounded-lg border border-white/15 px-3 py-1.5 text-xs font-semibold text-[#9aa7b4] hover:text-white">
+          Cancel
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-1.5">
@@ -257,6 +331,48 @@ export function ChargeCheckout({ onLocalSimulate, onPaid, compact }: ChargeCheck
         })}
       </div>
 
+      {canPay && (
+        <div className="grid grid-cols-2 gap-1 rounded-xl border border-white/10 bg-black/20 p-1" role="tablist" aria-label="Payment method">
+          {([
+            ['mpesa', 'M-Pesa prompt', <PhoneCall key="i" size={13} aria-hidden />],
+            ['card', 'Card / checkout', <CreditCard key="i" size={13} aria-hidden />],
+          ] as const).map(([id, label, icon]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={method === id}
+              onClick={() => setMethod(id)}
+              className="flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors"
+              style={{
+                background: method === id ? (id === 'mpesa' ? '#3ddc84' : '#35d3ff') : 'transparent',
+                color: method === id ? '#05222b' : '#9aa7b4',
+              }}
+            >
+              {icon} {label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {canPay && method === 'mpesa' && (
+        <label className="flex flex-col gap-1 text-[11px] text-[#9aa7b4]">
+          M-Pesa phone number
+          <input
+            type="tel"
+            inputMode="tel"
+            autoComplete="tel"
+            placeholder="0712 345 678"
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+            className="rounded-lg border border-white/15 bg-black/30 px-3 py-2 text-base tracking-wide text-white outline-none focus:border-[#3ddc84]"
+          />
+          <span className="text-[10px] text-[#9aa7b4]/80">
+            Sandbox: Paystack&apos;s test number <button type="button" className="underline" onClick={() => setPhone('0710 000 000')}>0710 000 000</button> approves instantly.
+          </span>
+        </label>
+      )}
+
       <label className="flex flex-col gap-1 text-[11px] text-[#9aa7b4]">
         Rider email (Paystack receipt)
         <input
@@ -283,7 +399,18 @@ export function ChargeCheckout({ onLocalSimulate, onPaid, compact }: ChargeCheck
         </div>
       )}
 
-      {canPay && (
+      {canPay && method === 'mpesa' && (
+        <button
+          type="button"
+          disabled={busy || phone.replace(/\D/g, '').length < 9}
+          onClick={() => void payMpesa()}
+          className="flex items-center justify-center gap-2 rounded-xl bg-[#3ddc84] px-4 py-3 text-sm font-bold text-[#04210f] transition-opacity hover:opacity-90 disabled:opacity-50"
+        >
+          {busy ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <PhoneCall size={16} aria-hidden />}
+          {busy && phase.kind === 'working' ? phase.text : `Send M-Pesa prompt · ${kes(selected.amount_kes)}`}
+        </button>
+      )}
+      {canPay && method === 'card' && (
         <button
           type="button"
           disabled={busy}

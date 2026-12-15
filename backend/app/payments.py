@@ -21,6 +21,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import re
 import logging
 import os
 import time
@@ -242,12 +243,38 @@ def _check_charge(p: dict[str, Any], data: dict[str, Any]) -> str | None:
 # -- API ------------------------------------------------------------------------
 class InitIn(BaseModel):
     package_id: str = Field(description="Package id, e.g. 'topup' or 'full'")
-    email: str = Field(default="rider@solaris-demo.test", max_length=120)
+    email: str = Field(default="rider@example.com", max_length=120)
+
+
+class MpesaIn(BaseModel):
+    package_id: str = Field(description="Package id, e.g. 'topup' or 'full'")
+    phone: str = Field(description="Kenyan M-Pesa number: 07.., 01.., 2547.. or +2547..", max_length=20)
+    email: str = Field(default="rider@example.com", max_length=120)
+
+
+def normalize_ke_phone(raw: str) -> str | None:
+    """Return +2547XXXXXXXX / +2541XXXXXXXX, or None if it isn't a Kenyan mobile."""
+    digits = re.sub(r"[\s\-().]", "", raw or "")
+    if digits.startswith("+"):
+        digits = digits[1:]
+    if not digits.isdigit():
+        return None
+    if digits.startswith("254"):
+        digits = digits[3:]
+    elif digits.startswith("0"):
+        digits = digits[1:]
+    if len(digits) == 9 and digits[0] in "71":
+        return f"+254{digits}"
+    return None
+
+
+def mask_phone(phone: str) -> str:
+    return f"{phone[:4]} {phone[4:7]} *** {phone[-3:]}" if len(phone) >= 10 else "***"
 
 
 class SimulateIn(BaseModel):
     package_id: str = "topup"
-    email: str = Field(default="rider@solaris-demo.test", max_length=120)
+    email: str = Field(default="rider@example.com", max_length=120)
 
 
 @router.get("/config", summary="Payment config, packages and live price")
@@ -277,7 +304,7 @@ def initialize(body: InitIn) -> dict[str, Any]:
     pkg, amount_kes = _price(body.package_id)
     subunits = int(round(amount_kes * 100))
     reference = f"SOL-{uuid.uuid4().hex[:16]}"
-    email = body.email.strip() or "rider@solaris-demo.test"
+    email = body.email.strip() or "rider@example.com"
     store.insert_payment(reference, body.package_id, pkg["kwh"], pkg["kwh"] * SIM_WH_PER_KWH,
                          amount_kes, subunits, email, mode="test")
     try:
@@ -317,6 +344,70 @@ def initialize(body: InitIn) -> dict[str, Any]:
     }
 
 
+# Paystack statuses that mean "the customer still has to act / wait".
+MPESA_WAITING = {"pay_offline", "pending", "ongoing", "processing", "send_otp", "send_pin", "send_phone"}
+
+
+@router.post("/mpesa", summary="Send an M-Pesa payment prompt (STK push) to a phone")
+def mpesa(body: MpesaIn) -> dict[str, Any]:
+    mode = key_mode()
+    if mode == "live":
+        raise HTTPException(status_code=403, detail="Live Paystack keys detected: payments are disabled in this demo.")
+    if mode != "test":
+        raise HTTPException(status_code=503, detail={"offline": True, "message": "Paystack test keys are not configured."})
+    phone = normalize_ke_phone(body.phone)
+    if phone is None:
+        raise HTTPException(status_code=400, detail={"offline": False, "message": "Enter a Kenyan M-Pesa number, e.g. 0712 345 678."})
+    pkg, amount_kes = _price(body.package_id)
+    subunits = int(round(amount_kes * 100))
+    reference = f"SOL-{uuid.uuid4().hex[:16]}"
+    email = body.email.strip() or "rider@example.com"
+    store.insert_payment(reference, body.package_id, pkg["kwh"], pkg["kwh"] * SIM_WH_PER_KWH,
+                         amount_kes, subunits, email, mode="test")
+    try:
+        res = paystack_request("POST", "/charge", {
+            "email": email,
+            "amount": str(subunits),
+            "currency": CURRENCY,
+            "reference": reference,
+            "mobile_money": {"phone": phone, "provider": "mpesa"},
+            "metadata": {"package": body.package_id, "kwh": pkg["kwh"], "project": "Solaris Grid AI demo"},
+        })
+    except PaystackUnreachable:
+        store.set_payment_status(reference, "failed")
+        raise HTTPException(status_code=503, detail={"offline": True, "message": "Paystack is unreachable (no internet?)."}) from None
+    except PaystackError as exc:
+        store.set_payment_status(reference, "failed")
+        raise HTTPException(status_code=502, detail={"offline": False, "message": f"Paystack: {exc}"}) from None
+    data = res.get("data") or {}
+    status = str(data.get("status", ""))
+    out: dict[str, Any] = {
+        "reference": reference,
+        "phone": mask_phone(phone),
+        "amount_kes": amount_kes,
+        "kwh": pkg["kwh"],
+        "package_label": pkg["label"],
+        "paystack_status": status,
+        "display_text": data.get("display_text") or "Check your phone and enter your M-Pesa PIN to approve.",
+        "timeout_s": 180,
+    }
+    if status == "success":
+        # Instant approval (e.g. Paystack's test number): confirm with Paystack, then charge.
+        try:
+            v = paystack_request("GET", f"/transaction/verify/{reference}").get("data") or {}
+        except (PaystackError, PaystackUnreachable):
+            v = data
+        problem = _check_charge(store.get_payment(reference) or {}, v)
+        if problem is None:
+            fulfil(reference, "mpesa", "mobile_money")
+    elif status == "failed":
+        store.set_payment_status(reference, "failed")
+        msg = data.get("gateway_response") or data.get("message") or "M-Pesa payment failed."
+        raise HTTPException(status_code=402, detail={"offline": False, "message": str(msg)})
+    out["payment"] = _public(store.get_payment(reference))
+    return out
+
+
 @router.get("/verify/{reference}", summary="Verify a payment and start charging")
 def verify(reference: str) -> dict[str, Any]:
     p = store.get_payment(reference)
@@ -329,6 +420,9 @@ def verify(reference: str) -> dict[str, Any]:
     except PaystackUnreachable:
         raise HTTPException(status_code=503, detail={"offline": True, "message": "Paystack is unreachable."}) from None
     except PaystackError as exc:
+        if p["status"] == "pending":
+            return {"payment": _public(p), "fulfilled_now": False,
+                    "paystack_status": "unknown", "message": str(exc)}
         raise HTTPException(status_code=502, detail={"offline": False, "message": f"Paystack error: {exc}"}) from None
     data = res.get("data") or {}
     problem = _check_charge(p, data)
@@ -341,7 +435,8 @@ def verify(reference: str) -> dict[str, Any]:
     if str(data.get("status")) == "failed":
         store.set_payment_status(reference, "failed")
     return {"payment": _public(store.get_payment(reference)), "fulfilled_now": False,
-            "paystack_status": data.get("status")}
+            "paystack_status": data.get("status"),
+            "message": data.get("gateway_response") or data.get("message")}
 
 
 def valid_signature(raw: bytes, signature: str | None, key: str) -> bool:
@@ -387,7 +482,7 @@ def simulate(body: SimulateIn) -> dict[str, Any]:
     pkg, amount_kes = _price(body.package_id)
     reference = f"SIM-{uuid.uuid4().hex[:16]}"
     store.insert_payment(reference, body.package_id, pkg["kwh"], pkg["kwh"] * SIM_WH_PER_KWH,
-                         amount_kes, int(round(amount_kes * 100)), body.email or "rider@solaris-demo.test",
+                         amount_kes, int(round(amount_kes * 100)), body.email or "rider@example.com",
                          mode="simulated", status="pending")
     if store.claim_payment(reference, "pending", "simulated", "simulate", "simulated"):
         _start_charge(reference, pkg["kwh"] * SIM_WH_PER_KWH)
