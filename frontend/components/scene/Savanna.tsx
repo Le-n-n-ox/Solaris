@@ -288,9 +288,9 @@ function makeRidge(radius: number, base: number, minH: number, maxH: number, see
 
 const NIGHT_NEAR = new THREE.Color(0x141a2b);
 const NIGHT_FAR = new THREE.Color(0x232c46);
-const DAY_NEAR = new THREE.Color(0x56667a);
-const DAY_FAR = new THREE.Color(0x8796ab);
-const PLAIN_DAY = new THREE.Color(0x58692f);
+const DAY_NEAR = new THREE.Color(0x86a090); // hazy green-grey hills
+const DAY_FAR = new THREE.Color(0xaec2c8);
+const PLAIN_DAY = new THREE.Color(0x76964a);
 const PLAIN_NIGHT = new THREE.Color(0x10160d);
 
 const Horizon = memo(function Horizon({ sky }: Pick<SavannaProps, 'sky'>) {

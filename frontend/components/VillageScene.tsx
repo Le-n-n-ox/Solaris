@@ -77,7 +77,7 @@ declare global {
 }
 
 const NIGHT = new THREE.Color(0x0a1030);
-const DAY = new THREE.Color(0x87ceeb);
+const DAY = new THREE.Color(0xc4dcef); // pale hazy daylight sky
 const GOLDEN_SKY = new THREE.Color(0xff9a4a);
 const GOLDEN_SUN = new THREE.Color(0xff8a3d);
 const NOON_SUN = new THREE.Color(0xffeecc);
@@ -672,7 +672,7 @@ const Tags = memo(function Tags() {
 });
 
 /* Hoisted geometry args for Dynamics (r3f rebuilds geometry when `args` identity changes). */
-const HEMI_ARGS: [number, number, number] = [0xbbddff, 0x223322, 0.4];
+const HEMI_ARGS: [number, number, number] = [0xdcecff, 0x5d6b3e, 0.4];
 const SUN_SPHERE_ARGS: [number, number, number] = [1.3, 24, 16];
 const CLINIC_WIN_ARGS: [number, number, number] = [2.2, 0.7, 0.05];
 const HOME_WIN_ARGS: [number, number, number] = [0.7, 0.5, 0.05];
@@ -837,16 +837,16 @@ const Dynamics = memo(function Dynamics() {
     if (sunMat.current !== null) sunMat.current.color.copy(tmpColor2.copy(NOON_SUN).lerp(GOLDEN_SUN, golden));
     if (sunLight.current !== null) {
       sunLight.current.position.copy(sunVec);
-      sunLight.current.intensity = 1.6 * day * cloudDim;
+      sunLight.current.intensity = 2.2 * day * cloudDim;
       sunLight.current.color.copy(tmpColor2.copy(NOON_SUN).lerp(GOLDEN_SUN, golden * 0.85));
     }
     if (moonLight.current !== null) moonLight.current.intensity = 0.14 * nightK * (1 - 0.8 * s.cloudMix);
-    if (hemi.current !== null) hemi.current.intensity = 0.15 + 0.45 * day * (1 - 0.3 * s.cloudMix);
+    if (hemi.current !== null) hemi.current.intensity = 0.15 + 0.95 * day * (1 - 0.3 * s.cloudMix);
     tmpColor.copy(NIGHT).lerp(DAY, dayK * (1 - 0.55 * s.cloudMix));
     tmpColor.lerp(GOLDEN_SKY, golden * 0.5);
     bg.copy(tmpColor);
     fog.color.copy(tmpColor);
-    gl.toneMappingExposure = 0.85 + 0.3 * dayK;
+    gl.toneMappingExposure = 0.85 + 0.42 * dayK;
     // Moon rises at 18:00, sets at 06:00; stars fade with night.
     const mang = ((s.timeHrs - 18) / 12) * Math.PI;
     moonVec.set(30 * Math.cos(mang), 24 * Math.sin(mang), -14);
