@@ -7,13 +7,13 @@ export interface CamPose {
   tgt: [number, number, number];
 }
 
-const OV: CamPose = { pos: [20, 15, 24], tgt: [1, 1, 1] };
-const PAN: CamPose = { pos: [-2, 9, 8], tgt: [-8, 1, -2] };
-const EVC: CamPose = { pos: [5, 4, 14], tgt: [0, 1, 8] };
-const CLI: CamPose = { pos: [14, 6, 2], tgt: [8, 1, -5] };
-const SHP: CamPose = { pos: [17, 6, 14], tgt: [8, 1, 4] };
-const HOM: CamPose = { pos: [18, 6, -2], tgt: [8, 1, 0] };
-const BAT: CamPose = { pos: [-14, 6, 12], tgt: [-7, 1, 3] };
+const OV: CamPose = { pos: [27, 20, 32], tgt: [1, 1, 1] };
+const PAN: CamPose = { pos: [-5.6, 9, 6.2], tgt: [-11.6, 1, -3.8] };
+const EVC: CamPose = { pos: [5.4, 4, 17.7], tgt: [0.4, 1, 11.7] };
+const CLI: CamPose = { pos: [17.6, 6, -0.7], tgt: [11.6, 1, -7.7] };
+const SHP: CamPose = { pos: [20.6, 6, 16.7], tgt: [11.6, 1, 6.7] };
+const HOM: CamPose = { pos: [21.8, 6, -2], tgt: [11.8, 1, 0] };
+const BAT: CamPose = { pos: [-17.6, 6, 13.8], tgt: [-10.6, 1, 4.8] };
 
 export interface TourSlot {
   lang: Lang;
