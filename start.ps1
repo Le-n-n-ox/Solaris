@@ -20,6 +20,27 @@ function Test-Url($url) {
   } catch { return $false }
 }
 
+# Stop a server on $port only if it is clearly this project's (uvicorn app.main / next start in .\frontend).
+function Stop-ProjectServer($port, $pattern) {
+  $conn = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1
+  if (-not $conn) { return $false }
+  $proc = Get-CimInstance Win32_Process -Filter "ProcessId=$($conn.OwningProcess)"
+  if ($proc -and $proc.CommandLine -match $pattern) {
+    Stop-Process -Id $conn.OwningProcess -Force
+    for ($i = 0; $i -lt 20 -and (Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Milliseconds 250 }
+    return $true
+  }
+  Write-Host "Port $port is used by another program; leaving it alone." -ForegroundColor Yellow
+  return $false
+}
+
+# Start time of the process listening on $port (or $null).
+function Get-ServerStart($port) {
+  $conn = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1
+  if (-not $conn) { return $null }
+  return (Get-Process -Id $conn.OwningProcess -ErrorAction SilentlyContinue).StartTime
+}
+
 Write-Host "== Solaris Grid AI ==" -ForegroundColor Yellow
 
 if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
@@ -56,10 +77,20 @@ if (-not $needBuild) {
 }
 if ($needBuild) {
   if (Test-Url "http://127.0.0.1:3000/") {
-    Write-Host "Frontend code changed, but a server is already running on :3000. Close it and re-run to rebuild." -ForegroundColor Yellow
-  } else {
-    Write-Host "Building frontend..." -ForegroundColor Cyan
-    npm run build --prefix $frontend
+    Write-Host "Frontend code changed: stopping the old frontend server to rebuild..." -ForegroundColor Cyan
+    [void](Stop-ProjectServer 3000 'next.*start')
+  }
+  Write-Host "Building frontend..." -ForegroundColor Cyan
+  npm run build --prefix $frontend
+}
+
+# --- restart the backend if its code changed after it started ---
+$backendStart = Get-ServerStart 8000
+if ($backendStart) {
+  $newestPy = Get-ChildItem -Path (Join-Path $backend "app") -Filter *.py -File | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+  if ($newestPy -and $newestPy.LastWriteTime -gt $backendStart) {
+    Write-Host "Backend code changed since it started: restarting it..." -ForegroundColor Cyan
+    [void](Stop-ProjectServer 8000 'uvicorn.*app\.main')
   }
 }
 
