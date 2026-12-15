@@ -13,6 +13,10 @@
   --color-mist: #9aa7b4;
 }
 
+html {
+  scroll-behavior: smooth;
+}
+
 html,
 body {
   height: 100%;
@@ -87,6 +91,9 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
   .live-dot,
   .delta-pop {
     animation: none;

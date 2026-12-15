@@ -1,0 +1,4 @@
+site,battery_wear_saving_KES_yr,solaris_cost_KES_yr,net_KES_yr,pays_for_itself,max_monthly_fee_if_operator_keeps_half_KES
+Simulation scale (10 kWh/day),4005,80333,-76329,False,167
+Doc example site (135 kWh/day),54062,80333,-26272,False,2253
+Large site (400 kWh/day),160183,80333,79850,True,6674
