@@ -2,6 +2,7 @@
 
 /** Small village props: banana plants, thatched hut, battery hut + rack cabinet, clinic dressing. */
 import { memo } from 'react';
+import * as THREE from 'three';
 
 type V3 = [number, number, number];
 
@@ -129,6 +130,100 @@ export const BatteryHut = memo(function BatteryHut() {
           </mesh>
         ))}
       </group>
+    </group>
+  );
+});
+
+/* ---------- homes ---------- */
+const GABLE = (() => {
+  const s = new THREE.Shape();
+  s.moveTo(-0.86, 0);
+  s.lineTo(0.86, 0);
+  s.lineTo(0, 0.47);
+  s.closePath();
+  return s;
+})();
+
+/** One home: white walls with a coloured band, corrugated gable roof, door. */
+export function HomeHouse({ x, band, roof }: { x: number; band: number; roof: number }) {
+  return (
+    <group position={[x, 0, 0]}>
+      <mesh position={[0, 0.7, 0]} castShadow receiveShadow>
+        <boxGeometry args={[1.7, 1.4, 1.7]} />
+        <meshStandardMaterial color={0xf3efe6} roughness={0.9} />
+      </mesh>
+      <mesh position={[0, 0.25, 0]} receiveShadow>
+        <boxGeometry args={[1.72, 0.5, 1.72]} />
+        <meshStandardMaterial color={band} roughness={0.8} />
+      </mesh>
+      {[-0.85, 0.85].map((gx) => (
+        <mesh key={gx} position={[gx, 1.4, 0]} rotation={[0, Math.PI / 2, 0]}>
+          <shapeGeometry args={[GABLE]} />
+          <meshStandardMaterial color={0xf3efe6} roughness={0.9} side={THREE.DoubleSide} />
+        </mesh>
+      ))}
+      {[1, -1].map((sg) => (
+        <mesh key={sg} position={[0, 1.6, sg * 0.45]} rotation={[sg * 0.55, 0, 0]} castShadow>
+          <boxGeometry args={[2.0, 0.05, 1.08]} />
+          <meshStandardMaterial color={roof} roughness={0.45} metalness={0.35} />
+        </mesh>
+      ))}
+      <mesh position={[-0.5, 0.5, 0.865]}>
+        <boxGeometry args={[0.45, 1.0, 0.05]} />
+        <meshStandardMaterial color={band} roughness={0.7} />
+      </mesh>
+    </group>
+  );
+}
+
+/* ---------- shops ---------- */
+/** Shop-row dressing (shops-local coords): coloured facades, long tin awning, veranda, jerrycans. */
+export const ShopDressing = memo(function ShopDressing() {
+  const facades: Array<[number, number]> = [
+    [6.5, 0x2e9e44],
+    [8, 0xf6c90e],
+    [9.5, 0x1565c0],
+  ];
+  return (
+    <group>
+      {facades.map(([x, c]) => (
+        <group key={x}>
+          <mesh position={[x, 0.9, 7.252]}>
+            <boxGeometry args={[1.48, 1.8, 0.004]} />
+            <meshStandardMaterial color={c} roughness={0.8} />
+          </mesh>
+          <mesh position={[x - 0.42, 0.55, 7.27]}>
+            <boxGeometry args={[0.42, 1.05, 0.04]} />
+            <meshStandardMaterial color={0x2b2b2b} roughness={0.6} />
+          </mesh>
+        </group>
+      ))}
+      {/* Concrete veranda + long corrugated awning on posts. */}
+      <mesh position={[8, 0.05, 7.95]} receiveShadow>
+        <boxGeometry args={[4.8, 0.1, 1.4]} />
+        <meshStandardMaterial color={0xbfc3c7} roughness={0.9} />
+      </mesh>
+      <mesh position={[8, 1.98, 7.95]} rotation={[0.22, 0, 0]} castShadow receiveShadow>
+        <boxGeometry args={[4.9, 0.05, 1.45]} />
+        <meshStandardMaterial color={0x8fa3b8} roughness={0.4} metalness={0.45} />
+      </mesh>
+      {[5.75, 8, 10.25].map((x) => (
+        <mesh key={x} position={[x, 0.92, 8.55]} castShadow>
+          <cylinderGeometry args={[0.05, 0.05, 1.84, 6]} />
+          <meshStandardMaterial color={0x5d3b22} roughness={0.85} />
+        </mesh>
+      ))}
+      {/* Water jerrycans (blue / yellow / green) by the electricals shop. */}
+      {[
+        [9.55, 0x1e88e5],
+        [9.85, 0xfdd835],
+        [10.15, 0x43a047],
+      ].map(([x, c]) => (
+        <mesh key={x} position={[x, 0.3, 8.25]} castShadow>
+          <boxGeometry args={[0.24, 0.4, 0.17]} />
+          <meshStandardMaterial color={c} roughness={0.6} />
+        </mesh>
+      ))}
     </group>
   );
 });

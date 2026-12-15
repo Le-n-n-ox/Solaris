@@ -48,7 +48,7 @@ import type { SimSnapshot } from './scene/types';
 import { Savanna } from './scene/Savanna';
 import { Signs } from './scene/Signs';
 import { OFF, S } from './scene/layout';
-import { BatteryHut, ClinicDressing } from './scene/Props';
+import { BatteryHut, ClinicDressing, HomeHouse, ShopDressing } from './scene/Props';
 
 export type CamGoal = {
   pos: [number, number, number];
@@ -302,9 +302,9 @@ const POLE_SPOTS: Array<[number, number]> = [
   [6, 5],
 ];
 
-const HOME_XS = [6, 8.4, 10.8];
-const HOME_WALLS = [0xd7a86e, 0x4fa3a3, 0xe8dcc8];
-const HOME_ROOFS = [0x8d4b2a, 0x6d6d6d, 0x8d4b2a];
+const HOME_XS = [5.6, 8.4, 11.2];
+const HOME_ROOFS = [0x2e7d32, 0x1f5fb4, 0xb23a2a];
+const HOME_BANDS = [0x1f5fb4, 0x2e7d32, 0xb23a2a];
 
 /** E-boda ride path endpoints (x, z): staging corner → charger park spot. */
 const BODA_PARK: [number, number] = [1.8, 8.3];
@@ -459,41 +459,16 @@ const StaticWorld = memo(function StaticWorld({ onFocus }: { onFocus: (key: Focu
       <group position={OFF.homes}>
       {/* Homes shells + roofs + doors (varied colors). */}
       {HOME_XS.map((x, i) => (
-        <group key={x}>
-          <mesh position={[x, 0.7, 0]} castShadow receiveShadow>
-            <boxGeometry args={[1.7, 1.4, 1.7]} />
-            <meshStandardMaterial color={HOME_WALLS[i]} roughness={0.9} />
-          </mesh>
-          <mesh position={[x, 1.9, 0]} rotation={[0, Math.PI / 4, 0]} castShadow>
-            <coneGeometry args={[1.4, 1, 4]} />
-            <meshStandardMaterial color={HOME_ROOFS[i]} roughness={0.9} />
-          </mesh>
-          <mesh position={[x - 0.55, 0.45, 0.86]}>
-            <boxGeometry args={[0.5, 0.9, 0.06]} />
-            <meshStandardMaterial color={0x4a2f1d} roughness={0.9} />
-          </mesh>
-        </group>
+        <HomeHouse key={x} x={x} band={HOME_BANDS[i]} roof={HOME_ROOFS[i]} />
       ))}
       </group>
       <group position={OFF.shops}>
       {/* Shops body + painted sign, awnings, crates. */}
       <mesh position={[8, 1, 6]} castShadow receiveShadow>
         <boxGeometry args={[4.5, 2, 2.5]} />
-        <meshStandardMaterial color={0xffb74d} roughness={0.85} />
+        <meshStandardMaterial color={0xf2efe6} roughness={0.85} />
       </mesh>
-      <mesh position={[8, 1.78, 7.26]}>
-        <boxGeometry args={[2.4, 0.4, 0.06]} />
-        <meshStandardMaterial color={0xf5f5f5} roughness={0.8} />
-      </mesh>
-      {[
-        { x: 7, c: 0xc62828 },
-        { x: 9, c: 0x1565c0 },
-      ].map(({ x, c }) => (
-        <mesh key={x} position={[x, 1.52, 7.62]} rotation={[0.42, 0, 0]} castShadow>
-          <boxGeometry args={[1.7, 0.05, 0.95]} />
-          <meshStandardMaterial color={c} roughness={0.85} />
-        </mesh>
-      ))}
+      <ShopDressing />
       {[
         [6.1, 0.25, 7.9],
         [6.68, 0.25, 7.8],
