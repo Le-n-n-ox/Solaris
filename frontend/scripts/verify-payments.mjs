@@ -1,0 +1,30 @@
+// Payment UI smoke check + screenshots. Usage: node scripts/verify-payments.mjs ../docs/screenshots <paid-reference>
+import { chromium } from "playwright";
+const out = process.argv[2];
+const browser = await chromium.launch({ channel: "chrome" });
+const errors = [];
+const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+page.on("pageerror", (e) => errors.push("pageerror: " + e.message));
+page.on("console", (m) => { if (m.type() === "error") errors.push("console: " + m.text()); });
+await page.goto("http://localhost:3000/", { waitUntil: "networkidle" });
+await page.waitForTimeout(2500);
+await page.keyboard.press("c");
+await page.getByText("Operator ledger").waitFor();
+await page.waitForTimeout(1500);
+await page.screenshot({ path: `${out}/10-pay-dialog.png` });
+// EV panel button exists
+await page.keyboard.press("Escape");
+const evBtn = await page.getByRole("button", { name: /Pay & charge \(Paystack test\)/ }).count();
+const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+phone.on("pageerror", (e) => errors.push("rider pageerror: " + e.message));
+await phone.goto("http://localhost:3000/rider", { waitUntil: "networkidle" });
+await phone.waitForTimeout(2500);
+await phone.screenshot({ path: `${out}/11-rider-phone.png`, fullPage: true });
+const ref = process.argv[3];
+const cb = await browser.newPage({ viewport: { width: 900, height: 700 } });
+await cb.goto(`http://localhost:3000/payment/callback?reference=${ref}`, { waitUntil: "networkidle" });
+await cb.waitForTimeout(2000);
+await cb.screenshot({ path: `${out}/12-payment-callback.png` });
+const cbText = await cb.textContent("main");
+console.log(JSON.stringify({ evPanelButton: evBtn, callbackPaid: /Paid ✓/.test(cbText ?? ""), errors }, null, 1));
+await browser.close();

@@ -14,6 +14,7 @@ import {
   Presentation,
   Sun,
   TrendingUp,
+  Wallet,
   X,
   Zap,
 } from "lucide-react";
@@ -28,6 +29,7 @@ import { AlertsPanel } from "@/components/panels/AlertsPanel";
 import { BaselinePanel } from "@/components/panels/BaselinePanel";
 import { ScenarioBar } from "@/components/panels/ScenarioBar";
 import AskSolaris from "@/components/AskSolaris";
+import { PaymentsDialog } from "@/components/payments/PaymentsDialog";
 
 const VillageScene = dynamic(() => import("@/components/VillageScene"), {
   ssr: false,
@@ -147,6 +149,7 @@ export default function DashboardPage(): React.JSX.Element {
   const s = useSolaris();
   const [showBaseline, setShowBaseline] = useState(false);
   const [showAsk, setShowAsk] = useState(false);
+  const [showPay, setShowPay] = useState(false);
   const [presentation, setPresentation] = useState(false);
   const [collapsed, setCollapsed] = useState<Record<CollapseId, boolean>>({
     live: false,
@@ -165,8 +168,8 @@ export default function DashboardPage(): React.JSX.Element {
   /* Demo keyboard shortcuts (bound once; refs avoid re-binding at 4 Hz). */
   const sRef = useRef(s);
   sRef.current = s;
-  const uiRef = useRef({ showAsk, showBaseline, presentation });
-  uiRef.current = { showAsk, showBaseline, presentation };
+  const uiRef = useRef({ showAsk, showBaseline, presentation, showPay });
+  uiRef.current = { showAsk, showBaseline, presentation, showPay };
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
       const t = e.target as HTMLElement | null;
@@ -203,6 +206,10 @@ export default function DashboardPage(): React.JSX.Element {
         case "L":
           h.cycleLang();
           break;
+        case "c":
+        case "C":
+          setShowPay((v) => !v);
+          break;
         case "p":
         case "P":
           setPresentation((v) => !v);
@@ -213,7 +220,8 @@ export default function DashboardPage(): React.JSX.Element {
           break;
         case "Escape": {
           const ui = uiRef.current;
-          if (ui.showAsk) setShowAsk(false);
+          if (ui.showPay) setShowPay(false);
+          else if (ui.showAsk) setShowAsk(false);
           else if (ui.showBaseline) setShowBaseline(false);
           else if (h.focusKey !== null) h.focusOn(null);
           else if (ui.presentation) setPresentation(false);
@@ -329,6 +337,14 @@ export default function DashboardPage(): React.JSX.Element {
               </button>
               <button
                 type="button"
+                onClick={() => setShowPay(true)}
+                title="Pay for an e-boda charge (Paystack test mode)"
+                className="flex items-center gap-1.5 rounded-md border border-[#c79bff]/40 bg-[#c79bff]/10 px-2 py-1.5 text-[11px] font-semibold text-[#c79bff] transition-colors hover:bg-[#c79bff]/20"
+              >
+                <Wallet size={15} /> Pay &amp; charge <Kbd k="C" />
+              </button>
+              <button
+                type="button"
                 onClick={() => setPresentation(true)}
                 title="Presentation mode (P)"
                 className="flex items-center gap-1.5 rounded-md border border-white/15 bg-white/5 px-2 py-1.5 text-[11px] font-semibold text-[#9aa7b4] transition-colors hover:border-white/40 hover:text-white"
@@ -377,6 +393,7 @@ export default function DashboardPage(): React.JSX.Element {
                   }
                   sessionKwh={s.snap.sessionKwh}
                   highlight={focusKey === "ev"}
+                  onCharge={() => setShowPay(true)}
                 />
               </Collapsible>
               <Collapsible id="forecast" label="AI forecast" icon={<TrendingUp size={14} aria-hidden />} collapsed={collapsed.forecast} onToggle={toggleCollapse}>
@@ -476,6 +493,8 @@ export default function DashboardPage(): React.JSX.Element {
           </div>
         </div>
       )}
+
+      <PaymentsDialog open={showPay} onClose={() => setShowPay(false)} onLocalSimulate={() => s.triggerScenario("ev")} />
 
       <AskSolaris open={showAsk} onClose={() => setShowAsk(false)} messages={s.messages} asking={s.asking} onSend={s.sendChat} />
     </main>
