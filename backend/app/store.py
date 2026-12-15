@@ -70,6 +70,23 @@ CREATE TABLE IF NOT EXISTS config (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS payments (
+    reference TEXT PRIMARY KEY,
+    ts_created REAL NOT NULL,
+    ts_paid REAL,
+    package_id TEXT NOT NULL,
+    kwh REAL NOT NULL,
+    sim_wh REAL NOT NULL,
+    amount_kes REAL NOT NULL,
+    amount_subunits INTEGER NOT NULL,
+    currency TEXT NOT NULL DEFAULT 'KES',
+    email TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending',
+    mode TEXT NOT NULL DEFAULT 'test',
+    channel TEXT,
+    fulfilled_by TEXT,
+    ev_session_id INTEGER
+);
 """
 
 
@@ -251,3 +268,89 @@ def set_config(key: str, value: str) -> None:
             " ON CONFLICT(key) DO UPDATE SET value = excluded.value",
             (key, value),
         )
+
+
+# -- payments (Paystack, test mode) -------------------------------------
+def insert_payment(
+    reference: str,
+    package_id: str,
+    kwh: float,
+    sim_wh: float,
+    amount_kes: float,
+    amount_subunits: int,
+    email: str,
+    mode: str,
+    status: str = "pending",
+    currency: str = "KES",
+) -> None:
+    with _connect() as conn:
+        conn.execute(
+            "INSERT INTO payments (reference, ts_created, package_id, kwh, sim_wh,"
+            " amount_kes, amount_subunits, currency, email, status, mode)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (reference, time.time(), package_id, kwh, sim_wh, amount_kes,
+             amount_subunits, currency, email, status, mode),
+        )
+
+
+def get_payment(reference: str) -> dict[str, Any] | None:
+    with _connect() as conn:
+        row = conn.execute(
+            "SELECT * FROM payments WHERE reference = ?", (reference,)
+        ).fetchone()
+    return dict(row) if row else None
+
+
+def claim_payment(reference: str, from_status: str, to_status: str,
+                  fulfilled_by: str, channel: str | None = None) -> bool:
+    """Atomically move a payment from one status to another.
+
+    Returns True only for the single caller that performed the transition, so
+    fulfilment (starting the EV session) can never happen twice even when the
+    webhook and the verify call race each other.
+    """
+    with _connect() as conn:
+        cur = conn.execute(
+            "UPDATE payments SET status = ?, ts_paid = ?, fulfilled_by = ?,"
+            " channel = COALESCE(?, channel)"
+            " WHERE reference = ? AND status = ?",
+            (to_status, time.time(), fulfilled_by, channel, reference, from_status),
+        )
+        return cur.rowcount == 1
+
+
+def set_payment_status(reference: str, status: str) -> None:
+    with _connect() as conn:
+        conn.execute("UPDATE payments SET status = ? WHERE reference = ?",
+                     (status, reference))
+
+
+def set_payment_session(reference: str, session_id: int | None) -> None:
+    with _connect() as conn:
+        conn.execute("UPDATE payments SET ev_session_id = ? WHERE reference = ?",
+                     (session_id, reference))
+
+
+def recent_payments(limit: int = 20) -> list[dict[str, Any]]:
+    with _connect() as conn:
+        rows = conn.execute(
+            "SELECT * FROM payments ORDER BY ts_created DESC LIMIT ?", (limit,)
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def payment_totals() -> dict[str, float]:
+    with _connect() as conn:
+        rows = conn.execute(
+            "SELECT status, COUNT(*) AS n, COALESCE(SUM(amount_kes), 0) AS kes,"
+            " COALESCE(SUM(kwh), 0) AS kwh FROM payments GROUP BY status"
+        ).fetchall()
+    out = {"paid_count": 0, "paid_kes": 0.0, "paid_kwh": 0.0,
+           "simulated_count": 0, "simulated_kes": 0.0, "simulated_kwh": 0.0}
+    for r in rows:
+        if r["status"] in ("paid", "simulated"):
+            k = r["status"]
+            out[f"{k}_count"] = int(r["n"])
+            out[f"{k}_kes"] = float(r["kes"])
+            out[f"{k}_kwh"] = float(r["kwh"])
+    return out
