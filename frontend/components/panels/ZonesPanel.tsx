@@ -32,12 +32,7 @@ function ZoneIcon({ zone, color }: { zone: ZoneDef['key']; color: string }) {
 export function ZonesPanel({ req, alloc, highlight }: ZonesPanelProps) {
   return (
     <section
-      className="@container rounded-2xl p-4 sm:p-5"
-      style={{
-        background: 'rgba(13,18,25,0.62)',
-        border: '1px solid rgba(255,255,255,0.08)',
-        backdropFilter: 'blur(12px)',
-      }}
+      className="panel-surface @container rounded-2xl p-4 sm:p-5"
     >
       <div className="mb-4 flex items-center gap-2">
         <House size={18} color="#3ddc84" aria-hidden />

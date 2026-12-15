@@ -28,12 +28,7 @@ function fmtClock(tHrs: number): string {
 export function AlertsPanel({ alerts }: AlertsPanelProps) {
   return (
     <section
-      className="rounded-2xl p-4 sm:p-5"
-      style={{
-        background: 'rgba(13,18,25,0.62)',
-        border: '1px solid rgba(255,255,255,0.08)',
-        backdropFilter: 'blur(12px)',
-      }}
+      className="panel-surface rounded-2xl p-4 sm:p-5"
     >
       <div className="mb-4 flex items-center gap-2">
         <ShieldAlert size={18} color="#f5b301" aria-hidden />

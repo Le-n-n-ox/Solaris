@@ -68,10 +68,7 @@ type TipProps = { active?: boolean; payload?: TipEntry[]; label?: number | strin
 function ChartTip({ active, payload, label }: TipProps) {
   if (active !== true || payload === undefined || payload.length === 0) return null;
   return (
-    <div
-      className="font-body rounded-lg px-3 py-2 text-xs tabular-nums"
-      style={{ background: '#0d1219', border: '1px solid rgba(255,255,255,0.12)', color: '#eef2f6' }}
-    >
+    <div className="chart-tooltip font-body px-3 py-2 text-xs tabular-nums">
       <div className="mb-1 text-[#9aa7b4]">{label} sim</div>
       {payload.map((p) => (
         <div key={p.name ?? 'v'} className="flex items-center gap-2">
@@ -100,12 +97,12 @@ function DayChart({ title, accent, data }: { title: string; accent: string; data
       <div className="h-44 w-full">
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: -12 }}>
-            <CartesianGrid stroke="rgba(255,255,255,0.08)" vertical={false} />
+            <CartesianGrid stroke="var(--chart-grid)" vertical={false} />
             <XAxis
               dataKey="t"
               interval={3}
               tick={{ fill: MUTED, fontSize: 10 }}
-              axisLine={{ stroke: 'rgba(255,255,255,0.08)' }}
+              axisLine={{ stroke: 'var(--chart-grid)' }}
               tickLine={false}
             />
             <YAxis
@@ -114,7 +111,7 @@ function DayChart({ title, accent, data }: { title: string; accent: string; data
               tickLine={false}
               tickFormatter={(v: number) => `${v >= 1000 ? `${v / 1000}k` : v}`}
             />
-            <Tooltip content={<ChartTip />} />
+            <Tooltip content={<ChartTip />} cursor={{ stroke: 'rgba(255,255,255,0.32)', strokeDasharray: '4 4' }} />
             <Area
               type="monotone"
               dataKey="solar"
@@ -124,6 +121,7 @@ function DayChart({ title, accent, data }: { title: string; accent: string; data
               fillOpacity={0.22}
               strokeWidth={1.5}
               dot={false}
+              activeDot={{ r: 4, strokeWidth: 0 }}
               isAnimationActive={false}
             />
             <Line
@@ -133,6 +131,7 @@ function DayChart({ title, accent, data }: { title: string; accent: string; data
               stroke={COMMUNITY_COLOR}
               strokeWidth={1.5}
               dot={false}
+              activeDot={{ r: 3, strokeWidth: 0 }}
               isAnimationActive={false}
             />
             <Line
@@ -142,6 +141,7 @@ function DayChart({ title, accent, data }: { title: string; accent: string; data
               stroke={accent}
               strokeWidth={2}
               dot={false}
+              activeDot={{ r: 4, strokeWidth: 0 }}
               isAnimationActive={false}
             />
           </ComposedChart>
@@ -164,12 +164,7 @@ export function BaselinePanel() {
 
   return (
     <section
-      className="rounded-2xl p-4 sm:p-5"
-      style={{
-        background: 'rgba(13,18,25,0.62)',
-        border: '1px solid rgba(255,255,255,0.08)',
-        backdropFilter: 'blur(12px)',
-      }}
+      className="panel-surface rounded-2xl p-4 sm:p-5"
     >
       <div className="mb-3 flex items-center gap-2">
         <Scale size={18} color={SOLARIS_COLOR} aria-hidden />
@@ -222,14 +217,14 @@ export function BaselinePanel() {
         Solaris moves flexible charging into the midday surplus. Lines show requested demand.
       </p>
 
-      <div className="mt-4 overflow-x-auto">
-        <table className="font-body w-full min-w-[480px] text-sm tabular-nums">
+      <div className="mt-4 overflow-x-auto rounded-xl border border-white/10">
+        <table className="font-body w-full min-w-[520px] text-sm tabular-nums">
           <thead>
-            <tr className="text-left text-xs text-[#9aa7b4]">
-              <th className="pb-2 pr-3 font-normal">Metric (sim)</th>
-              <th className="pb-2 pr-3 text-right font-semibold" style={{ color: SOLARIS_COLOR }}>Solaris</th>
-              <th className="pb-2 pr-3 text-right font-normal">Baseline</th>
-              <th className="pb-2 text-right font-normal">Δ vs unmanaged</th>
+            <tr className="border-b border-white/10 bg-white/[0.035] text-left text-xs text-[#aab6c2]">
+              <th scope="col" className="sticky left-0 bg-[#101720] px-3 py-2.5 font-normal">Metric (sim)</th>
+              <th scope="col" className="px-3 py-2.5 text-right font-semibold" style={{ color: SOLARIS_COLOR }}>Solaris</th>
+              <th scope="col" className="px-3 py-2.5 text-right font-normal">Baseline</th>
+              <th scope="col" className="px-3 py-2.5 text-right font-normal">Δ vs unmanaged</th>
             </tr>
           </thead>
           <tbody>
@@ -239,15 +234,15 @@ export function BaselinePanel() {
               const d = deltaFor(s, b, m.unit, m.higherBetter);
               const st = VERDICT_STYLE[d.verdict];
               return (
-                <tr key={m.key} className="border-t border-[rgba(255,255,255,0.06)]">
-                  <td className="py-2 pr-3 text-[#eef2f6]">{m.label}</td>
-                  <td className="py-2 pr-3 text-right font-semibold" style={{ color: st.color }}>
+                <tr key={m.key} className="group border-t border-white/[0.06] transition-colors hover:bg-white/[0.035]">
+                  <th scope="row" className="sticky left-0 bg-[#0c121a] px-3 py-2.5 text-left font-medium text-[#eef2f6] group-hover:bg-[#121a24]">{m.label}</th>
+                  <td className="px-3 py-2.5 text-right font-semibold" style={{ color: st.color }}>
                     {s.toFixed(m.decimals)} {m.unit}
                   </td>
-                  <td className="py-2 pr-3 text-right text-[#9aa7b4]">
+                  <td className="px-3 py-2.5 text-right text-[#aab6c2]">
                     {b.toFixed(m.decimals)} {m.unit}
                   </td>
-                  <td className="py-2 text-right">
+                  <td className="px-3 py-2.5 text-right">
                     <span
                       key={`${m.key}-${d.text}-${bikes}-${cloudy}`}
                       className="delta-pop font-body inline-block rounded-full px-2 py-0.5 text-xs font-semibold"

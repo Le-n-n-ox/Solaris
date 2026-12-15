@@ -101,11 +101,9 @@ export function ScenarioBar({
 }: ScenarioBarProps) {
   return (
     <div
-      className="flex flex-wrap items-center gap-2 rounded-2xl p-3"
+      className="panel-surface flex flex-wrap items-center gap-2 rounded-2xl p-3"
       style={{
-        background: 'rgba(13,18,25,0.78)',
-        border: '1px solid rgba(255,255,255,0.08)',
-        backdropFilter: 'blur(12px)',
+        background: 'rgba(12,18,26,0.94)',
       }}
       role="toolbar"
       aria-label="Demo controls"

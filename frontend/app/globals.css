@@ -13,6 +13,17 @@
   --color-mist: #9aa7b4;
 }
 
+:root {
+  color-scheme: dark;
+  --surface-panel: rgba(12, 18, 26, 0.9);
+  --surface-panel-soft: rgba(255, 255, 255, 0.035);
+  --border-panel: rgba(255, 255, 255, 0.09);
+  --border-panel-hover: rgba(255, 255, 255, 0.16);
+  --text-primary: #eef2f6;
+  --text-muted: #aab6c2;
+  --chart-grid: rgba(255, 255, 255, 0.1);
+}
+
 html,
 body {
   height: 100%;
@@ -20,9 +31,48 @@ body {
 
 body {
   background: var(--color-ink);
-  color: #eef2f6;
+  color: var(--text-primary);
   font-family: var(--font-body);
   overflow-x: hidden;
+}
+
+.panel-surface {
+  background: var(--surface-panel);
+  border: 1px solid var(--border-panel);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.2);
+  backdrop-filter: blur(10px);
+}
+
+.panel-surface:hover {
+  border-color: var(--border-panel-hover);
+}
+
+.panel-decision {
+  background: linear-gradient(145deg, rgba(22, 24, 24, 0.96), rgba(12, 18, 26, 0.94));
+  border-color: rgba(245, 179, 1, 0.3);
+  box-shadow:
+    0 14px 34px rgba(0, 0, 0, 0.25),
+    inset 0 1px rgba(245, 179, 1, 0.08);
+}
+
+.metric-tile {
+  background: var(--surface-panel-soft);
+  border: 1px solid var(--border-panel);
+}
+
+.chart-tooltip {
+  border: 1px solid var(--border-panel-hover);
+  border-radius: 0.75rem;
+  background: rgba(9, 14, 20, 0.97);
+  color: var(--text-primary);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.3);
+  backdrop-filter: blur(10px);
+}
+
+button:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--color-gold);
+  outline-offset: 3px;
 }
 
 ::selection {

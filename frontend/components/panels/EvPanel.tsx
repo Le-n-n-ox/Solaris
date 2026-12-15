@@ -30,12 +30,10 @@ export function EvPanel({ status, powerW, solarSharePct, etaMin, sessionKwh, hig
 
   return (
     <section
-      className="rounded-2xl p-4 transition-shadow sm:p-5"
+      className="panel-surface rounded-2xl p-4 transition-shadow sm:p-5"
       style={{
-        background: 'rgba(13,18,25,0.62)',
         border: `1px solid ${hot ? 'rgba(53,211,255,0.65)' : 'rgba(255,255,255,0.08)'}`,
         boxShadow: hot ? '0 0 0 1px rgba(53,211,255,0.5), 0 0 18px rgba(53,211,255,0.25)' : 'none',
-        backdropFilter: 'blur(12px)',
       }}
     >
       <div className="mb-4 flex items-center gap-2">
@@ -58,8 +56,7 @@ export function EvPanel({ status, powerW, solarSharePct, etaMin, sessionKwh, hig
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div
-          className="rounded-xl p-3"
-          style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)' }}
+          className="metric-tile rounded-xl p-3"
         >
           <div className="font-body mb-1 flex items-center gap-1.5 text-xs text-[#9aa7b4]">
             <PlugZap size={13} aria-hidden /> Power
@@ -69,8 +66,7 @@ export function EvPanel({ status, powerW, solarSharePct, etaMin, sessionKwh, hig
           </div>
         </div>
         <div
-          className="rounded-xl p-3"
-          style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)' }}
+          className="metric-tile rounded-xl p-3"
         >
           <div className="font-body mb-1 flex items-center gap-1.5 text-xs text-[#9aa7b4]">
             <Clock size={13} aria-hidden /> ETA
@@ -80,8 +76,7 @@ export function EvPanel({ status, powerW, solarSharePct, etaMin, sessionKwh, hig
           </div>
         </div>
         <div
-          className="rounded-xl p-3"
-          style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)' }}
+          className="metric-tile rounded-xl p-3"
         >
           <div className="font-body mb-1 flex items-center gap-1.5 text-xs text-[#9aa7b4]">
             <CirclePause size={13} aria-hidden /> Session energy
