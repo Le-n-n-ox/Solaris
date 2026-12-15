@@ -3,7 +3,11 @@
   Start the Solaris Grid AI demo: backend + frontend, then open the browser.
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File .\start.ps1
+.EXAMPLE
+  powershell -ExecutionPolicy Bypass -File .\start.ps1 -Public
+  Also starts an ngrok tunnel to :3000 and prints the Paystack callback + webhook URLs.
 #>
+param([switch]$Public)
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $frontend = Join-Path $root "frontend"
@@ -78,4 +82,37 @@ Write-Host ""
 Write-Host "Demo ready: http://localhost:3000  [$mode]" -ForegroundColor Green
 Write-Host "Backend API docs: http://localhost:8000/docs"
 Write-Host "To stop: close the two server windows."
+
+# --- optional public tunnel for Paystack (webhook + callback + rider page on phones) ---
+if ($Public) {
+  if (-not (Get-Command ngrok -ErrorAction SilentlyContinue)) {
+    Write-Host "ngrok not found on PATH: Paystack webhooks need a public URL." -ForegroundColor Red
+  } else {
+    if (-not (Test-Url "http://127.0.0.1:4040/api/tunnels")) {
+      Write-Host "Starting ngrok tunnel to :3000 ..." -ForegroundColor Cyan
+      Start-Process ngrok -ArgumentList "http", "3000" -WindowStyle Minimized
+    }
+    $publicUrl = $null
+    for ($i = 0; $i -lt 20 -and -not $publicUrl; $i++) {
+      try {
+        $t = Invoke-RestMethod -Uri "http://127.0.0.1:4040/api/tunnels" -TimeoutSec 2
+        $publicUrl = ($t.tunnels | Where-Object { $_.public_url -like "https://*" } | Select-Object -First 1).public_url
+      } catch { }
+      if (-not $publicUrl) { Start-Sleep -Seconds 1 }
+    }
+    if ($publicUrl) {
+      Write-Host ""
+      Write-Host "=====================================================================" -ForegroundColor Magenta
+      Write-Host " PAYSTACK (Settings > API Keys & Webhooks, TEST mode)" -ForegroundColor Magenta
+      Write-Host "   Test Callback URL : $publicUrl/payment/callback" -ForegroundColor White
+      Write-Host "   Test Webhook URL  : $publicUrl/api/pay/webhook" -ForegroundColor White
+      Write-Host "   Rider page (phone): $publicUrl/rider" -ForegroundColor White
+      Write-Host "=====================================================================" -ForegroundColor Magenta
+      Write-Host "Keep the ngrok window open during the demo. To stop: close it." -ForegroundColor DarkGray
+    } else {
+      Write-Host "ngrok did not report a public URL. Check the ngrok window." -ForegroundColor Red
+    }
+  }
+}
+
 Start-Process "http://localhost:3000/"

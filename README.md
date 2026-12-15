@@ -127,6 +127,27 @@ NVIDIA_FALLBACK_MODEL_IDS=  # optional comma-separated overrides for the fallbac
 ELEVENLABS_API_KEY=...    # reserved; narration uses speechSynthesis
 ```
 
+## Payments (Paystack, test mode)
+
+E-boda riders pay for a charge with Paystack (card or M-Pesa, **test mode only**).
+The paid charge is then scheduled by the optimizer: solar surplus first, throttled
+at the evening peak, with the clinic always protected. Open it with **C**, the
+**Pay & charge** button, or the phone-sized `/rider` page.
+
+```text
+PAYSTACK_SECRET_KEY=sk_test_...   # backend only; live keys are refused
+PAYSTACK_PUBLIC_KEY=pk_test_...   # the only key the browser sees
+PUBLIC_BASE_URL=                  # optional; a running ngrok tunnel is auto-detected
+```
+
+- `start.ps1 -Public` also starts ngrok and prints the Paystack **Test Callback URL**
+  (`/payment/callback`) and **Test Webhook URL** (`/api/pay/webhook`).
+- The webhook verifies `x-paystack-signature` (HMAC-SHA512). Fulfilment is idempotent,
+  and the server computes every price.
+- If there's no internet, **Simulate payment (offline demo)** keeps the demo working,
+  clearly labelled.
+- Full setup, test cards and URLs: [PAYSTACK_SETUP.md](PAYSTACK_SETUP.md).
+
 ## Troubleshooting
 
 - `start.ps1 cannot be loaded` → run via
