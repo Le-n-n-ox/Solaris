@@ -16,14 +16,14 @@ export function ZoneBars({ req, alloc }: { req: ZoneRequest; alloc: Allocation }
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: -12 }} barGap={4}>
           <CartesianGrid stroke="var(--chart-grid)" vertical={false} />
-          <XAxis dataKey="name" tick={{ fill: '#8fa597', fontSize: 11 }} axisLine={{ stroke: 'var(--chart-grid)' }} tickLine={false} />
-          <YAxis tick={{ fill: '#8fa597', fontSize: 11 }} axisLine={false} tickLine={false} />
+          <XAxis dataKey="name" tick={{ fill: 'var(--c-muted)', fontSize: 11 }} axisLine={{ stroke: 'var(--chart-grid)' }} tickLine={false} />
+          <YAxis tick={{ fill: 'var(--c-muted)', fontSize: 11 }} axisLine={false} tickLine={false} />
           <Tooltip
             cursor={{ fill: 'rgba(255,255,255,0.05)' }}
-            contentStyle={{ background: 'rgba(4, 16, 10,0.97)', border: '1px solid rgba(255,255,255,0.16)', borderRadius: 12, fontSize: 12 }}
+            contentStyle={{ background: 'rgb(var(--bg-rgb) / 0.97)', border: '1px solid rgba(255,255,255,0.16)', borderRadius: 12, fontSize: 12 }}
             formatter={(v) => `${String(v)} W`}
           />
-          <Legend wrapperStyle={{ fontSize: 11, color: '#8fa597' }} />
+          <Legend wrapperStyle={{ fontSize: 11, color: 'var(--c-muted)' }} />
           <Bar dataKey="requested" name="Requested" fill="rgba(255,255,255,0.22)" radius={[6, 6, 0, 0]} animationDuration={700} />
           <Bar dataKey="served" name="Served" fill="#3ddc84" radius={[6, 6, 0, 0]} animationDuration={700} />
         </BarChart>

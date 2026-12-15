@@ -43,15 +43,15 @@ export function Gauge({ value, color, label, sub, size = 132 }: Props) {
           filter={`url(#glow-${label})`}
           style={{ transition: 'stroke-dashoffset 0.8s cubic-bezier(0.22,1,0.36,1), stroke 0.4s' }}
         />
-        <text x="60" y="63" textAnchor="middle" className="font-display" fill="#e9f3e4" fontSize="26" fontWeight="600">
+        <text x="60" y="63" textAnchor="middle" className="font-display" fill="var(--c-text)" fontSize="26" fontWeight="600">
           {Math.round(pct)}
         </text>
-        <text x="60" y="80" textAnchor="middle" fill="#8fa597" fontSize="10">
+        <text x="60" y="80" textAnchor="middle" fill="var(--c-muted)" fontSize="10">
           %
         </text>
       </svg>
-      <div className="font-body -mt-1 text-xs font-semibold text-[#e9f3e4]">{label}</div>
-      {sub !== undefined && <div className="font-body text-[11px] text-[#8fa597] tabular-nums">{sub}</div>}
+      <div className="font-body -mt-1 text-xs font-semibold text-[var(--c-text)]">{label}</div>
+      {sub !== undefined && <div className="font-body text-[11px] text-[var(--c-muted)] tabular-nums">{sub}</div>}
     </div>
   );
 }

@@ -1,40 +1,89 @@
 'use client';
 
-import { BatteryCharging, Sun } from 'lucide-react';
+import { useMemo } from 'react';
+import { BatteryCharging, Gauge as GaugeIcon, Sun, Zap } from 'lucide-react';
 import { useSolarisContext } from '@/components/SolarisProvider';
-import { LiveEnergy } from '@/components/panels/LiveEnergy';
-import { Gauge } from '@/components/viz/Gauge';
+import { useTrail } from '@/components/SimTrail';
+import { useThrottled } from '@/lib/useThrottled';
 import { PowerFlow } from '@/components/viz/PowerFlow';
+import { SunArc } from '@/components/viz/SunArc';
+import { BatteryTank } from '@/components/viz/BatteryTank';
+import { StatTile } from '@/components/viz/StatTile';
+import { Panel } from '@/components/viz/Panel';
 import { Reveal } from '@/components/viz/Reveal';
+import { DayChart, ServedStack, SolarSoc } from '@/components/viz/Charts';
 
 /** Page 2: where the power comes from and where it goes. */
 export default function EnergyPage(): React.JSX.Element {
   const s = useSolarisContext();
-  const batt = s.snap.alloc.dischargeW > 1 ? -s.snap.alloc.dischargeW : s.snap.alloc.batteryCharge;
-  const focus = s.focusKey === 'battery' || s.focusKey === 'solar' ? s.focusKey : null;
+  const trail = useTrail();
+  const { snap } = s;
+  const a = snap.alloc;
+  const load = a.clinic + a.homes + a.shops + a.ev;
+  const net = a.dischargeW > 1 ? -a.dischargeW : a.batteryCharge;
+
+  const history = useThrottled(s.history, 1500);
+  const slow = useThrottled({ h: snap.timeHrs, solar: snap.solarW, soc: snap.soc, net }, 1000);
+  const last = (k: 'solar' | 'soc' | 'load'): number[] => trail.slice(-40).map((p) => p[k]);
+  const solarTrend = useMemo(() => last('solar'), [trail]); // eslint-disable-line react-hooks/exhaustive-deps
+  const socTrend = useMemo(() => last('soc'), [trail]); // eslint-disable-line react-hooks/exhaustive-deps
+  const loadTrend = useMemo(() => last('load'), [trail]); // eslint-disable-line react-hooks/exhaustive-deps
+  const cover = snap.solarW <= 0 ? 0 : Math.min(100, (snap.solarW / Math.max(1, load)) * 100);
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-4 lg:grid-cols-[2fr_1fr]">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Reveal i={0}>
-          <section className="panel-surface rounded-2xl p-4 sm:p-5">
-            <h2 className="font-display mb-1 text-base font-semibold text-[#e9f3e4]">Live power flow</h2>
-            <p className="font-body mb-3 text-xs text-[#8fa597]">Thicker, faster lines mean more watts. The battery line reverses when it discharges.</p>
-            <PowerFlow solarW={s.snap.solarW} alloc={s.snap.alloc} soc={s.snap.soc} />
-          </section>
+          <StatTile icon={<Sun size={14} aria-hidden />} label="Solar now" value={snap.solarW} unit="W" color="#f5b301" trend={solarTrend} />
         </Reveal>
         <Reveal i={1}>
-          <section className="panel-surface flex h-full flex-col items-center justify-around gap-5 rounded-2xl p-5">
-            <Gauge value={s.snap.soc} color="#3ddc84" label="Battery SOC" sub={batt >= 0 ? `charging ${Math.round(batt)} W` : `discharging ${Math.round(-batt)} W`} />
-            <Gauge value={(s.snap.solarW / 800) * 100} color="#f5b301" label="Solar output" sub={`${Math.round(s.snap.solarW)} W of ~800 W peak`} />
-            <p className="font-body flex items-center gap-1.5 text-[11px] text-[#8fa597]">
-              <Sun size={12} aria-hidden /> <BatteryCharging size={12} aria-hidden /> Simulation values
-            </p>
-          </section>
+          <StatTile icon={<BatteryCharging size={14} aria-hidden />} label="Battery" value={snap.soc} unit="% SOC" color="#3ddc84" hint={net >= 0 ? `charging ${Math.round(net)} W` : `discharging ${Math.round(-net)} W`} trend={socTrend} />
+        </Reveal>
+        <Reveal i={2}>
+          <StatTile icon={<Zap size={14} aria-hidden />} label="Community load" value={load} unit="W" color="#35d3ff" trend={loadTrend} />
+        </Reveal>
+        <Reveal i={3}>
+          <StatTile icon={<GaugeIcon size={14} aria-hidden />} label="Solar covers load" value={cover} unit="%" color="var(--c-accent)" hint={cover >= 100 ? 'surplus: charging battery / EV' : 'battery fills the gap'} />
         </Reveal>
       </div>
-      <Reveal i={2}>
-        <LiveEnergy solarW={s.snap.solarW} soc={s.snap.soc} alloc={s.snap.alloc} req={s.snap.req} history={s.history} highlight={focus} />
+
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1.9fr)_minmax(0,1fr)]">
+        <Reveal i={4}>
+          <Panel eyebrow="Live" title="Power flow" right={<span>wire thickness = watts</span>} className="h-full">
+            <PowerFlow solarW={snap.solarW} alloc={a} soc={snap.soc} />
+          </Panel>
+        </Reveal>
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-1">
+          <Reveal i={5}>
+            <Panel eyebrow="Generation" title="Sun path">
+              <SunArc timeHrs={slow.h} solarW={slow.solar} />
+            </Panel>
+          </Reveal>
+          <Reveal i={6}>
+            <Panel eyebrow="Storage" title="Battery">
+              <BatteryTank soc={slow.soc} netW={slow.net} />
+            </Panel>
+          </Reveal>
+        </div>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Reveal i={7}>
+          <Panel eyebrow="Rolling" title="Where the power goes" right={<span>stacked by consumer</span>}>
+            <ServedStack trail={trail} />
+          </Panel>
+        </Reveal>
+        <Reveal i={8}>
+          <Panel eyebrow="Rolling" title="Solar & battery" right={<span>SOC on right axis</span>}>
+            <SolarSoc trail={trail} />
+          </Panel>
+        </Reveal>
+      </div>
+
+      <Reveal i={9}>
+        <Panel eyebrow="24 hours" title="Solar vs community load" right={<span>simulated day</span>}>
+          <DayChart history={history} nowH={slow.h} />
+        </Panel>
       </Reveal>
     </div>
   );

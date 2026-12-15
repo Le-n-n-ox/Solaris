@@ -52,17 +52,17 @@ function CallbackInner() {
   return (
     <div className="pay-card modal-card w-full max-w-md p-6">
       <div className="mb-4 flex items-center gap-2">
-        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#c8f542]/15">
-          <Sun size={21} className="text-[#c8f542]" />
+        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--c-accent)]/15">
+          <Sun size={21} className="text-[var(--c-accent)]" />
         </span>
         <div>
           <h1 className="title-caps text-lg">Solaris Grid AI</h1>
-          <p className="text-[11px] text-[#8fa597]">E-boda charging payment · Paystack TEST MODE</p>
+          <p className="text-[11px] text-[var(--c-muted)]">E-boda charging payment · Paystack TEST MODE</p>
         </div>
       </div>
 
       {view.kind === 'checking' && (
-        <p className="flex items-center gap-2 text-sm text-[#8fa597]">
+        <p className="flex items-center gap-2 text-sm text-[var(--c-muted)]">
           <Loader2 size={16} className="animate-spin" /> Confirming payment {reference}…
         </p>
       )}
@@ -78,18 +78,18 @@ function CallbackInner() {
       )}
       {view.kind === 'paid' && (
         <div className="flex flex-col gap-3">
-          <p className="flex items-center gap-2 text-base font-semibold text-[#c8f542]">
+          <p className="flex items-center gap-2 text-base font-semibold text-[var(--c-accent)]">
             <CheckCircle2 size={20} /> Paid ✓ — charging scheduled
           </p>
-          <dl className="grid grid-cols-2 gap-y-1.5 rounded-xl border border-[#c8f542]/15 bg-white/[0.03] p-3 text-xs">
-            <dt className="text-[#8fa597]">Reference</dt>
+          <dl className="grid grid-cols-2 gap-y-1.5 rounded-xl border border-[var(--c-accent)]/15 bg-white/[0.03] p-3 text-xs">
+            <dt className="text-[var(--c-muted)]">Reference</dt>
             <dd className="truncate text-right font-mono">{view.payment.reference}</dd>
-            <dt className="text-[#8fa597]">Package</dt>
+            <dt className="text-[var(--c-muted)]">Package</dt>
             <dd className="text-right">{view.payment.package_label} · {view.payment.kwh} kWh</dd>
-            <dt className="text-[#8fa597]">Amount</dt>
+            <dt className="text-[var(--c-muted)]">Amount</dt>
             <dd className="text-right font-semibold">{kes(view.payment.amount_kes)}</dd>
           </dl>
-          <p className="text-[11px] text-[#8fa597]">TEST MODE: no real money moved. Solaris schedules the charge into solar surplus when it can.</p>
+          <p className="text-[11px] text-[var(--c-muted)]">TEST MODE: no real money moved. Solaris schedules the charge into solar surplus when it can.</p>
         </div>
       )}
 
@@ -108,7 +108,7 @@ function CallbackInner() {
 export default function PaymentCallbackPage() {
   return (
     <main className="font-body site-bg flex min-h-screen items-center justify-center p-4 text-white">
-      <Suspense fallback={<p className="text-sm text-[#8fa597]">Loading…</p>}>
+      <Suspense fallback={<p className="text-sm text-[var(--c-muted)]">Loading…</p>}>
         <CallbackInner />
       </Suspense>
     </main>

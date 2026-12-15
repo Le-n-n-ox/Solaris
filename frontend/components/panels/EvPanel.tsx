@@ -18,7 +18,7 @@ type EvPanelProps = {
 type StatusMeta = { label: string; color: string; blurb: string };
 
 const STATUS: Record<EvStatus, StatusMeta> = {
-  idle: { label: 'Idle', color: '#8fa597', blurb: 'No e-boda connected.' },
+  idle: { label: 'Idle', color: 'var(--c-muted)', blurb: 'No e-boda connected.' },
   charging: { label: 'Charging', color: '#3ddc84', blurb: 'Charging at full allocated power.' },
   throttled: { label: 'Throttled', color: '#f5b301', blurb: 'Power reduced to protect homes and clinic.' },
   delayed: { label: 'Delayed', color: '#ff5d5d', blurb: 'Waiting for solar or off-peak window.' },
@@ -40,8 +40,8 @@ export function EvPanel({ status, powerW, solarSharePct, etaMin, sessionKwh, hig
     >
       <div className="mb-4 flex items-center gap-2">
         <PlugZap size={18} color="#35d3ff" aria-hidden />
-        <h2 className="font-display text-base font-semibold text-[#e9f3e4]">EV charging</h2>
-        <span className="font-body rounded border border-[rgba(255,255,255,0.12)] px-1.5 py-0.5 text-[10px] tracking-wider text-[#8fa597] uppercase">
+        <h2 className="font-display text-base font-semibold text-[var(--c-text)]">EV charging</h2>
+        <span className="font-body rounded border border-[rgba(255,255,255,0.12)] px-1.5 py-0.5 text-[10px] tracking-wider text-[var(--c-muted)] uppercase">
           sim
         </span>
         <span
@@ -60,39 +60,39 @@ export function EvPanel({ status, powerW, solarSharePct, etaMin, sessionKwh, hig
         <div
           className="metric-tile rounded-xl p-3"
         >
-          <div className="font-body mb-1 flex items-center gap-1.5 text-xs text-[#8fa597]">
+          <div className="font-body mb-1 flex items-center gap-1.5 text-xs text-[var(--c-muted)]">
             <PlugZap size={13} aria-hidden /> Power
           </div>
-          <div className="font-display text-xl font-semibold text-[#e9f3e4] tabular-nums">
-            {Math.round(powerW).toLocaleString()} <span className="text-sm font-normal text-[#8fa597]">W</span>
+          <div className="font-display text-xl font-semibold text-[var(--c-text)] tabular-nums">
+            {Math.round(powerW).toLocaleString()} <span className="text-sm font-normal text-[var(--c-muted)]">W</span>
           </div>
         </div>
         <div
           className="metric-tile rounded-xl p-3"
         >
-          <div className="font-body mb-1 flex items-center gap-1.5 text-xs text-[#8fa597]">
+          <div className="font-body mb-1 flex items-center gap-1.5 text-xs text-[var(--c-muted)]">
             <Clock size={13} aria-hidden /> ETA
           </div>
-          <div className="font-display text-xl font-semibold text-[#e9f3e4] tabular-nums">
+          <div className="font-display text-xl font-semibold text-[var(--c-text)] tabular-nums">
             {etaMin === null ? '—' : `${Math.round(etaMin)} min`}
           </div>
         </div>
         <div
           className="metric-tile rounded-xl p-3"
         >
-          <div className="font-body mb-1 flex items-center gap-1.5 text-xs text-[#8fa597]">
+          <div className="font-body mb-1 flex items-center gap-1.5 text-xs text-[var(--c-muted)]">
             <CirclePause size={13} aria-hidden /> Session energy
           </div>
-          <div className="font-display text-xl font-semibold text-[#e9f3e4] tabular-nums">
-            {sessionKwh.toFixed(2)} <span className="text-sm font-normal text-[#8fa597]">kWh</span>
+          <div className="font-display text-xl font-semibold text-[var(--c-text)] tabular-nums">
+            {sessionKwh.toFixed(2)} <span className="text-sm font-normal text-[var(--c-muted)]">kWh</span>
           </div>
         </div>
       </div>
 
       <div className="mt-3">
-        <div className="font-body mb-1 flex items-center gap-1.5 text-xs text-[#8fa597]">
+        <div className="font-body mb-1 flex items-center gap-1.5 text-xs text-[var(--c-muted)]">
           <Leaf size={13} color="#3ddc84" aria-hidden /> Solar share of charge
-          <span className="ml-auto text-[#e9f3e4] tabular-nums">{solarClamped.toFixed(0)} %</span>
+          <span className="ml-auto text-[var(--c-text)] tabular-nums">{solarClamped.toFixed(0)} %</span>
         </div>
         <div className="h-2 overflow-hidden rounded-full" style={{ background: 'rgba(255,255,255,0.08)' }}>
           <div
@@ -102,7 +102,7 @@ export function EvPanel({ status, powerW, solarSharePct, etaMin, sessionKwh, hig
         </div>
       </div>
 
-      <p className="font-body mt-3 text-xs text-[#8fa597]">{meta.blurb} Figures are simulated.</p>
+      <p className="font-body mt-3 text-xs text-[var(--c-muted)]">{meta.blurb} Figures are simulated.</p>
       {onCharge && (
         <button
           type="button"

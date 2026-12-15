@@ -71,17 +71,17 @@ export function PowerFlow({ solarW, alloc, soc }: Props) {
           })}
         </g>
         <circle cx={solar.x} cy={solar.y} r="11" fill="#f5b301" />
-        <text x={solar.x} y={solar.y + 54} textAnchor="middle" fill="#e9f3e4" fontSize="13" fontWeight="600">
+        <text x={solar.x} y={solar.y + 54} textAnchor="middle" fill="var(--c-text)" fontSize="13" fontWeight="600">
           {Math.round(solarW)} W
         </text>
-        <text x={solar.x} y={solar.y + 69} textAnchor="middle" fill="#8fa597" fontSize="10">Solar array</text>
+        <text x={solar.x} y={solar.y + 69} textAnchor="middle" fill="var(--c-muted)" fontSize="10">Solar array</text>
       </g>
 
       {/* Hub */}
       <g>
         <circle cx={hub.x} cy={hub.y} r="30" fill="rgba(53,211,255,0.1)" stroke="#35d3ff" strokeOpacity="0.7" />
         <path d="M 276 134 L 262 153 H 272 L 266 168 L 280 147 H 270 Z" fill="#35d3ff" />
-        <text x={hub.x} y={hub.y - 40} textAnchor="middle" fill="#8fa597" fontSize="10">Solaris optimizer</text>
+        <text x={hub.x} y={hub.y - 40} textAnchor="middle" fill="var(--c-muted)" fontSize="10">Solaris optimizer</text>
       </g>
 
       {/* Battery */}
@@ -89,8 +89,8 @@ export function PowerFlow({ solarW, alloc, soc }: Props) {
         <rect x={batt.x - 30} y={batt.y - 30} width="60" height="60" rx="14" fill="rgba(61,220,132,0.08)" stroke="#3ddc84" strokeOpacity="0.6" />
         <rect x={batt.x - 18} y={batt.y + 18 - 36 * (soc / 100)} width="36" height={36 * (soc / 100)} rx="4" fill="#3ddc84" fillOpacity="0.85" style={{ transition: 'all 0.8s cubic-bezier(0.22,1,0.36,1)' }} />
         <rect x={batt.x - 18} y={batt.y - 18} width="36" height="36" rx="4" fill="none" stroke="rgba(255,255,255,0.35)" />
-        <text x={batt.x + 44} y={batt.y - 2} fill="#e9f3e4" fontSize="13" fontWeight="600">{Math.round(soc)}%</text>
-        <text x={batt.x + 44} y={batt.y + 13} fill="#8fa597" fontSize="10">
+        <text x={batt.x + 44} y={batt.y - 2} fill="var(--c-text)" fontSize="13" fontWeight="600">{Math.round(soc)}%</text>
+        <text x={batt.x + 44} y={batt.y + 13} fill="var(--c-muted)" fontSize="10">
           {battW > 1 ? `${discharging ? 'discharging' : 'charging'} ${Math.round(battW)} W` : 'idle'}
         </text>
       </g>
@@ -100,8 +100,8 @@ export function PowerFlow({ solarW, alloc, soc }: Props) {
         <g key={l.key}>
           <rect x={l.x - 52} y={l.y - 22} width="150" height="44" rx="12" fill="rgba(255,255,255,0.04)" stroke={l.color} strokeOpacity="0.55" />
           <circle cx={l.x - 34} cy={l.y} r="5" fill={l.color} />
-          <text x={l.x - 22} y={l.y - 3} fill="#e9f3e4" fontSize="12" fontWeight="600">{l.label}</text>
-          <text x={l.x - 22} y={l.y + 12} fill="#8fa597" fontSize="11">{Math.round(l.w)} W</text>
+          <text x={l.x - 22} y={l.y - 3} fill="var(--c-text)" fontSize="12" fontWeight="600">{l.label}</text>
+          <text x={l.x - 22} y={l.y + 12} fill="var(--c-muted)" fontSize="11">{Math.round(l.w)} W</text>
         </g>
       ))}
     </svg>

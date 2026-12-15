@@ -52,7 +52,7 @@ type BtnProps = {
 function Kbd({ k }: { k: string }) {
   return (
     <kbd
-      className="font-body hidden rounded border border-[rgba(255,255,255,0.14)] bg-white/5 px-1 text-[10px] leading-4 text-[#8fa597] md:inline-block"
+      className="font-body hidden rounded border border-[rgba(255,255,255,0.14)] bg-white/5 px-1 text-[10px] leading-4 text-[var(--c-muted)] md:inline-block"
       aria-hidden
     >
       {k}
@@ -61,7 +61,7 @@ function Kbd({ k }: { k: string }) {
 }
 
 function Btn({ onClick, title, active, activeColor, children, label, kbd }: BtnProps) {
-  const color = active === true ? (activeColor ?? '#f5b301') : '#e9f3e4';
+  const color = active === true ? (activeColor ?? '#f5b301') : 'var(--c-text)';
   return (
     <button
       type="button"
@@ -103,7 +103,7 @@ export function ScenarioBar({
     <div
       className="panel-surface flex flex-wrap items-center gap-2 rounded-2xl p-3"
       style={{
-        background: 'rgba(8, 24, 15,0.94)',
+        background: 'rgb(var(--panel-rgb) / 0.94)',
       }}
       role="toolbar"
       aria-label="Demo controls"

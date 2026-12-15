@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { themeColors } from "@/lib/themes";
 import { useEffect, useRef, useState } from "react";
 import { ArrowUpRight } from "lucide-react";
 import styles from "./landing.module.css";
@@ -118,7 +119,7 @@ function acct(
 }
 
 function buildView(T: number, U: GridSide, O: GridSide, log: LogEntry[], spike: number, cloud: number): SimView {
-  const cColor = (p: number, q: number): string => (q < 1 ? "#6b7d70" : p < q * 0.98 ? "#ffb020" : "#5eead4");
+  const cColor = (p: number, q: number): string => (q < 1 ? "#6b7d70" : p < q * 0.98 ? "#ffb020" : themeColors().accent2Hex);
   const evW = O.w.ev ?? 0;
   const f = (a: number, b: number): number => (b > 0 ? a / b : 0);
 
@@ -130,11 +131,11 @@ function buildView(T: number, U: GridSide, O: GridSide, log: LogEntry[], spike: 
     spikeActive: spike > 0,
     cloudActive: cloud > 0,
     nodes: {
-      solar: { p: O.s, max: 2000, color: "#c8f542", text: `${Math.round(O.s)} W` },
+      solar: { p: O.s, max: 2000, color: themeColors().accentHex, text: `${Math.round(O.s)} W` },
       batt: {
         p: O.chg - O.dis,
         max: 1500,
-        color: O.chg >= O.dis ? "#5eead4" : "#ff8a3d",
+        color: O.chg >= O.dis ? themeColors().accent2Hex : "#ff8a3d",
         text: `${Math.round((O.soc / CAP) * 100)}% charge`,
       },
       clinic: {
@@ -164,7 +165,7 @@ function buildView(T: number, U: GridSide, O: GridSide, log: LogEntry[], spike: 
       ev: {
         p: evW,
         max: EVM,
-        color: evW > 1 ? "#5eead4" : O.need > 1 ? "#ffb020" : "#6b7d70",
+        color: evW > 1 ? themeColors().accent2Hex : O.need > 1 ? "#ffb020" : "#6b7d70",
         text: evW > 1 ? `${Math.round(evW)} W` : O.need > 1 ? "delayed" : "idle",
       },
     },
@@ -397,8 +398,8 @@ export function MiniGridModel(): React.JSX.Element {
     const idx = Math.floor(s.T / DT);
 
     ctx.font = "10px system-ui, sans-serif";
-    ctx.fillStyle = "#8fa597";
-    ctx.strokeStyle = "rgba(200,245,66,.1)";
+    ctx.fillStyle = themeColors().muted;
+    ctx.strokeStyle = `rgba(${themeColors().accent},.1)`;
     ctx.lineWidth = 1;
     ctx.textAlign = "center";
 
@@ -416,7 +417,7 @@ export function MiniGridModel(): React.JSX.Element {
       ctx.lineTo(X(k * DT), Y(s.SH[k] ?? 0));
     }
     ctx.lineTo(X(idx * DT), Y(0));
-    ctx.fillStyle = "rgba(200,245,66,.14)";
+    ctx.fillStyle = `rgba(${themeColors().accent},.14)`;
     ctx.fill();
 
     const drawLine = (arr: number[], color: string): void => {
@@ -437,9 +438,9 @@ export function MiniGridModel(): React.JSX.Element {
     };
 
     drawLine(s.U.H, "#ff8a3d");
-    drawLine(s.O.H, "#5eead4");
+    drawLine(s.O.H, themeColors().accent2Hex);
 
-    ctx.strokeStyle = "rgba(200,245,66,.6)";
+    ctx.strokeStyle = `rgba(${themeColors().accent},.6)`;
     ctx.setLineDash([3, 4]);
     ctx.beginPath();
     ctx.moveTo(X(s.T), 10);
@@ -612,7 +613,7 @@ export function MiniGridModel(): React.JSX.Element {
             <canvas ref={chartRef} className={styles.chartCanvas} />
             <div className={styles.legend}>
               <span>
-                <i style={{ background: "#c8f542" }} />
+                <i style={{ background: "var(--c-accent)" }} />
                 Solar
               </span>
               <span>
@@ -620,7 +621,7 @@ export function MiniGridModel(): React.JSX.Element {
                 Unmanaged
               </span>
               <span>
-                <i style={{ background: "#5eead4" }} />
+                <i style={{ background: "var(--c-accent2)" }} />
                 Solaris
               </span>
             </div>

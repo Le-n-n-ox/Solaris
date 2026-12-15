@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ArrowRight, ArrowUpRight, BarChart3, Home, Sun, Zap } from "lucide-react";
+import { SiteMenu } from "@/components/SiteMenu";
 import { ConstellationBg } from "./ConstellationBg";
 import { MiniGridModel } from "./MiniGridModel";
 import styles from "./landing.module.css";
@@ -81,6 +82,7 @@ export function LandingPage(): React.JSX.Element {
           <Link className={`${styles.pill} ${styles.pillPrimary}`} href="/simulation">
             3D Simulation <ArrowUpRight size={14} aria-hidden="true" />
           </Link>
+          <SiteMenu />
         </div>
       </nav>
 

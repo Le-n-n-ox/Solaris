@@ -1,16 +1,16 @@
 .shell {
-  --bg: #04100a;
-  --ink: #e9f3e4;
-  --mute: #8fa597;
-  --lime: #c8f542;
-  --mint: #5eead4;
+  --bg: var(--c-bg);
+  --ink: var(--c-text);
+  --mute: var(--c-muted);
+  --lime: var(--c-accent);
+  --mint: var(--c-accent2);
   --org: #ff8a3d;
   --amb: #ffb020;
-  --line: rgba(200, 245, 66, 0.16);
-  --card: rgba(8, 24, 15, 0.74);
+  --line: rgb(var(--accent-rgb) / 0.16);
+  --card: rgb(var(--panel-rgb) / 0.74);
 
   min-height: 100vh;
-  background: radial-gradient(ellipse at 75% 15%, #0d2c18, #04100a 62%) fixed var(--bg);
+  background: radial-gradient(ellipse at 75% 15%, var(--c-glow), var(--c-bg) 62%) fixed var(--bg);
   color: var(--ink);
   font-family: var(--fb), "Archivo", system-ui, sans-serif;
   font-size: 16px;
@@ -73,7 +73,7 @@
   justify-content: space-between;
   gap: 12px;
   padding: calc(16px + env(safe-area-inset-top, 0px)) clamp(18px, 4vw, 44px) 28px;
-  background: linear-gradient(#04100a 40%, transparent);
+  background: linear-gradient(var(--c-bg) 40%, transparent);
 }
 
 .logo {
@@ -114,20 +114,20 @@
 
 .pill:hover {
   background: var(--lime);
-  color: #04100a;
+  color: var(--c-bg);
   border-color: var(--lime);
 }
 
 .pillPrimary {
   background: var(--lime);
-  color: #04100a;
+  color: var(--c-bg);
   border-color: var(--lime);
 }
 
 .pillPrimary:hover {
-  background: #d8fa68;
-  border-color: #d8fa68;
-  color: #04100a;
+  background: var(--c-accent-hi);
+  border-color: var(--c-accent-hi);
+  color: var(--c-bg);
 }
 
 .dots {
@@ -232,7 +232,7 @@
   height: 42px;
   border-radius: 50%;
   border: 1px solid var(--lime);
-  box-shadow: inset 0 0 0 8px rgba(200, 245, 66, 0.12);
+  box-shadow: inset 0 0 0 8px rgb(var(--accent-rgb) / 0.12);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -241,7 +241,7 @@
 
 .cta:hover .ctaCircle {
   box-shadow: inset 0 0 0 22px var(--lime);
-  color: #04100a;
+  color: var(--c-bg);
 }
 
 .ctaSecondary {
@@ -251,7 +251,7 @@
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--mint);
-  border-bottom: 1px solid rgba(94, 234, 212, 0.35);
+  border-bottom: 1px solid rgb(var(--accent2-rgb) / 0.35);
   padding-bottom: 4px;
   transition: 0.25s;
 }
@@ -473,7 +473,7 @@
 }
 
 .netCore {
-  fill: rgba(200, 245, 66, 0.12);
+  fill: rgb(var(--accent-rgb) / 0.12);
   stroke: var(--lime);
   stroke-width: 1.5;
   animation: pulseCore 2.4s ease-in-out infinite;
@@ -483,7 +483,7 @@
   text-anchor: middle;
   font-family: var(--fd), system-ui, sans-serif;
   font-size: 10px;
-  fill: #e9f3e4;
+  fill: var(--c-text);
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
@@ -492,14 +492,14 @@
   text-anchor: middle;
   font-family: var(--fd), system-ui, sans-serif;
   font-size: 10px;
-  fill: #8fa597;
+  fill: var(--c-muted);
 }
 
 .netCoreText {
   text-anchor: middle;
   font-family: var(--fd), system-ui, sans-serif;
   font-size: 11px;
-  fill: #c8f542;
+  fill: var(--c-accent);
   font-weight: 700;
 }
 
@@ -562,7 +562,7 @@
 .btn:hover,
 .btnOn {
   background: var(--lime);
-  color: #04100a;
+  color: var(--c-bg);
   border-color: var(--lime);
 }
 

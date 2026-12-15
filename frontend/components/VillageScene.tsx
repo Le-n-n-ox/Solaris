@@ -88,7 +88,7 @@ const MIN_DIST = 6;
 const MAX_DIST = 60;
 /** Slow drift: full orbit in ~2 min. */
 const AUTO_ROTATE_SPEED = 0.05;
-const DPR_RANGE: [number, number] = [1, 1.5];
+const DPR_RANGE: [number, number] = [1, 1.25];
 const CAMERA_PROPS = { position: CAM_HOME_POS, fov: 50, near: 0.5, far: 250 };
 const GL_PROPS = { antialias: false, powerPreference: 'high-performance' } as const;
 const TAG_ZINDEX: [number, number] = [20, 0];
@@ -1021,8 +1021,8 @@ const Dynamics = memo(function Dynamics() {
         color={0xffeecc}
         intensity={1}
         castShadow
-        shadow-mapSize-width={2048}
-        shadow-mapSize-height={2048}
+        shadow-mapSize-width={1024}
+        shadow-mapSize-height={1024}
         shadow-camera-left={-20}
         shadow-camera-right={20}
         shadow-camera-top={20}
@@ -1587,12 +1587,22 @@ function VillageSceneInner({ autoRotate, camGoal, onFocus }: VillageSceneProps) 
     setDegraded(false);
   }, []);
   const tagEls = useRef<Array<HTMLDivElement | null>>([]);
+  /* Stop rendering entirely while the scene is scrolled out of view (frees the GPU for the page). */
+  const wrap = useRef<HTMLDivElement | null>(null);
+  const [visible, setVisible] = useState(true);
+  useEffect(() => {
+    const el = wrap.current;
+    if (el === null) return;
+    const io = new IntersectionObserver(([e]) => setVisible(e.isIntersecting), { threshold: 0 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
   const showFps = useMemo(
     () => typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('fps'),
     [],
   );
   return (
-    <div style={{ position: 'relative', width: '100%', height: '100%' }} onPointerDown={handlePointerDown}>
+    <div ref={wrap} style={{ position: 'relative', width: '100%', height: '100%' }} onPointerDown={handlePointerDown}>
       {showFps && (
         <div
           id="solaris-fps"
@@ -1615,6 +1625,7 @@ function VillageSceneInner({ autoRotate, camGoal, onFocus }: VillageSceneProps) 
       )}
       <TagOverlay els={tagEls} />
       <Canvas
+        frameloop={visible ? 'always' : 'never'}
         shadows
         dpr={DPR_RANGE}
         camera={CAMERA_PROPS}

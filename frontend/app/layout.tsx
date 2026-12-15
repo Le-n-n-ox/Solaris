@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
 import { SolarisProvider } from "@/components/SolarisProvider";
+import { ThemeProvider, THEME_INIT_SCRIPT } from "@/components/ThemeProvider";
 
 const display = localFont({
   src: "./fonts/bricolage-latin.woff2",
@@ -23,9 +24,14 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }): React.JSX.Element {
   return (
-    <html lang="en">
+    <html lang="en" data-theme="forest" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
       <body className={`${display.variable} ${body.variable} font-body antialiased`}>
-        <SolarisProvider>{children}</SolarisProvider>
+        <ThemeProvider>
+          <SolarisProvider>{children}</SolarisProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

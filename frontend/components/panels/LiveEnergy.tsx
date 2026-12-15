@@ -38,14 +38,14 @@ function ChartTip({ active, payload, label }: TipProps) {
   if (active !== true || payload === undefined || payload.length === 0) return null;
   return (
     <div className="chart-tooltip font-body px-3 py-2 text-xs tabular-nums">
-      <div className="mb-1 text-[#8fa597]">{typeof label === "number" ? fmtClock(label) : label} sim</div>
+      <div className="mb-1 text-[var(--c-muted)]">{typeof label === "number" ? fmtClock(label) : label} sim</div>
       {payload.map((p) => (
         <div key={p.name ?? 'v'} className="flex items-center gap-2">
           <span
             className="inline-block h-2 w-2 rounded-full"
             style={{ background: p.color ?? '#ffffff' }}
           />
-          <span className="text-[#8fa597]">{p.name}</span>
+          <span className="text-[var(--c-muted)]">{p.name}</span>
           <span className="ml-auto pl-3">{p.value} W</span>
         </div>
       ))}
@@ -60,8 +60,8 @@ function Bar({ label, display, pct, color }: BarProps) {
   return (
     <div>
       <div className="font-body mb-1 flex items-baseline justify-between text-xs">
-        <span className="text-[#8fa597]">{label}</span>
-        <span className="text-[#e9f3e4] tabular-nums">{display}</span>
+        <span className="text-[var(--c-muted)]">{label}</span>
+        <span className="text-[var(--c-text)] tabular-nums">{display}</span>
       </div>
       <div className="h-2 overflow-hidden rounded-full" style={{ background: 'rgba(255,255,255,0.08)' }}>
         <div
@@ -96,8 +96,8 @@ export function LiveEnergy({ solarW, soc, alloc, req, history, highlight }: Live
     >
       <div className="mb-4 flex items-center gap-2">
         <Zap size={18} color="#f5b301" aria-hidden />
-        <h2 className="font-display text-base font-semibold text-[#e9f3e4]">Live energy</h2>
-        <span className="font-body rounded border border-[rgba(255,255,255,0.12)] px-1.5 py-0.5 text-[10px] tracking-wider text-[#8fa597] uppercase">
+        <h2 className="font-display text-base font-semibold text-[var(--c-text)]">Live energy</h2>
+        <span className="font-body rounded border border-[rgba(255,255,255,0.12)] px-1.5 py-0.5 text-[10px] tracking-wider text-[var(--c-muted)] uppercase">
           sim
         </span>
       </div>
@@ -111,11 +111,11 @@ export function LiveEnergy({ solarW, soc, alloc, req, history, highlight }: Live
             boxShadow: hotSolar ? '0 0 0 1px rgba(245,179,1,0.5), 0 0 18px rgba(245,179,1,0.25)' : 'none',
           }}
         >
-          <div className="font-body mb-1 flex items-center gap-2 text-xs text-[#8fa597]">
+          <div className="font-body mb-1 flex items-center gap-2 text-xs text-[var(--c-muted)]">
             <Sun size={14} color="#f5b301" aria-hidden /> Solar now
           </div>
-          <div className="font-display text-2xl font-semibold text-[#e9f3e4] tabular-nums">
-            {Math.round(solarW).toLocaleString()} <span className="text-sm font-normal text-[#8fa597]">W</span>
+          <div className="font-display text-2xl font-semibold text-[var(--c-text)] tabular-nums">
+            {Math.round(solarW).toLocaleString()} <span className="text-sm font-normal text-[var(--c-muted)]">W</span>
           </div>
         </div>
         <div
@@ -126,13 +126,13 @@ export function LiveEnergy({ solarW, soc, alloc, req, history, highlight }: Live
             boxShadow: hotBatt ? '0 0 0 1px rgba(61,220,132,0.5), 0 0 18px rgba(61,220,132,0.25)' : 'none',
           }}
         >
-          <div className="font-body mb-1 flex items-center gap-2 text-xs text-[#8fa597]">
+          <div className="font-body mb-1 flex items-center gap-2 text-xs text-[var(--c-muted)]">
             <BatteryCharging size={14} color="#3ddc84" aria-hidden /> Battery
           </div>
-          <div className="font-display text-2xl font-semibold text-[#e9f3e4] tabular-nums">
-            {Math.round(soc)} <span className="text-sm font-normal text-[#8fa597]">% SOC</span>
+          <div className="font-display text-2xl font-semibold text-[var(--c-text)] tabular-nums">
+            {Math.round(soc)} <span className="text-sm font-normal text-[var(--c-muted)]">% SOC</span>
           </div>
-          <div className="font-body mt-0.5 text-xs text-[#8fa597] tabular-nums">{battLabel}</div>
+          <div className="font-body mt-0.5 text-xs text-[var(--c-muted)] tabular-nums">{battLabel}</div>
         </div>
       </div>
 
@@ -151,14 +151,14 @@ export function LiveEnergy({ solarW, soc, alloc, req, history, highlight }: Live
       </div>
 
       <div className="mt-4">
-        <div className="font-body mb-2 text-xs text-[#8fa597]">24 h solar vs load (simulation)</div>
+        <div className="font-body mb-2 text-xs text-[var(--c-muted)]">24 h solar vs load (simulation)</div>
         <div className="h-48 w-full">
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={history} margin={{ top: 4, right: 8, bottom: 0, left: -12 }}>
               <CartesianGrid stroke="var(--chart-grid)" vertical={false} />
               <XAxis
                 dataKey="t"
-                tick={{ fill: '#8fa597', fontSize: 11 }}
+                tick={{ fill: 'var(--c-muted)', fontSize: 11 }}
                 axisLine={{ stroke: 'var(--chart-grid)' }}
                 tickLine={false}
                 tickFormatter={(v: number) => {
@@ -168,7 +168,7 @@ export function LiveEnergy({ solarW, soc, alloc, req, history, highlight }: Live
                 }}
               />
               <YAxis
-                tick={{ fill: '#8fa597', fontSize: 11 }}
+                tick={{ fill: 'var(--c-muted)', fontSize: 11 }}
                 axisLine={false}
                 tickLine={false}
                 tickFormatter={(v: number) => `${v >= 1000 ? `${v / 1000}k` : v}`}

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 
 type Props = {
   value: number;
@@ -10,35 +10,41 @@ type Props = {
   className?: string;
 };
 
-/** Smoothly tweens to `value` (ease-out) instead of snapping; honours reduced motion. */
+/**
+ * Tweens to `value` (ease-out) by writing straight to the DOM node, so a counter never
+ * triggers React renders per frame (it used to, and starved the 3D canvas). Honours reduced motion.
+ */
 export function AnimatedNumber({ value, decimals = 0, duration = 600, className }: Props) {
-  const [shown, setShown] = useState(value);
-  const fromRef = useRef(value);
-  const shownRef = useRef(value);
+  const ref = useRef<HTMLSpanElement | null>(null);
+  const shown = useRef(value);
+  const fmt = (n: number): string => n.toLocaleString(undefined, { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
 
   useEffect(() => {
-    if (!Number.isFinite(value)) return;
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reduce) {
-      shownRef.current = value;
-      setShown(value);
+    const el = ref.current;
+    if (el === null || !Number.isFinite(value)) return;
+    const from = shown.current;
+    if (Math.abs(value - from) < 0.5 * Math.pow(10, -decimals) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      shown.current = value;
+      el.textContent = fmt(value);
       return;
     }
-    const from = shownRef.current;
-    fromRef.current = from;
     const start = performance.now();
     let raf = 0;
     const step = (now: number): void => {
       const k = Math.min(1, (now - start) / duration);
-      const eased = 1 - Math.pow(1 - k, 3);
-      const v = from + (value - from) * eased;
-      shownRef.current = v;
-      setShown(v);
+      const v = from + (value - from) * (1 - Math.pow(1 - k, 3));
+      shown.current = v;
+      el.textContent = fmt(v);
       if (k < 1) raf = requestAnimationFrame(step);
     };
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
-  }, [value, duration]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value, duration, decimals]);
 
-  return <span className={`tabular-nums ${className ?? ''}`}>{shown.toLocaleString(undefined, { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}</span>;
+  return (
+    <span ref={ref} className={`tabular-nums ${className ?? ''}`}>
+      {fmt(value)}
+    </span>
+  );
 }
