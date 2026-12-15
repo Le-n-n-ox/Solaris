@@ -312,10 +312,11 @@ const POST_TOP: [number, number, number] = [0, 1.9, 8];
 const EV_STATE_COL = new THREE.Color(0x00e5ff);
 const CABLE_PTS = 8;
 
-const PANEL_SPOTS: Array<[number, number]> = Array.from({ length: 6 }, (__, i) => [
-  -10 + (i % 3) * 2.2,
-  -5 + Math.floor(i / 3) * 1.8,
-]);
+/* Solar farm: 3 long rows × 5 panels on white frames (like a real mini-grid array). */
+const PANEL_ROW_Z = [-5.8, -4.0, -2.2];
+const PANEL_COL_X = [-10.6, -9.3, -8.0, -6.7, -5.4];
+const PANEL_SPOTS: Array<[number, number]> = PANEL_ROW_Z.flatMap((z) => PANEL_COL_X.map((x): [number, number] => [x, z]));
+const PANEL_TILT = -0.45;
 
 /**
  * Everything that never moves. `memo` + stable props = renders exactly once,
@@ -338,7 +339,7 @@ const StaticWorld = memo(function StaticWorld({ onFocus }: { onFocus: (key: Focu
       <group position={OFF.solar}>
       {/* Solar array: 6 tilted panels near (-8, 1.2, -4), instanced. */}
       <Instances limit={PANEL_SPOTS.length} castShadow receiveShadow frustumCulled={false}>
-        <boxGeometry args={[2, 0.1, 1.4]} />
+        <boxGeometry args={[1.24, 0.06, 1.5]} />
         <meshStandardMaterial
           color={0x16307c}
           metalness={0.2}
@@ -348,39 +349,41 @@ const StaticWorld = memo(function StaticWorld({ onFocus }: { onFocus: (key: Focu
           ref={panelGlintMat}
         />
         {PANEL_SPOTS.map(([x, z]) => (
-          <Instance key={`${x},${z}`} position={[x, 1.2, z]} rotation={[-0.5, 0, 0]} />
+          <Instance key={`${x},${z}`} position={[x, 1.0, z]} rotation={[PANEL_TILT, 0, 0]} />
         ))}
       </Instances>
       {/* Cell divider cross per panel (reads as cell gaps). */}
       <Instances limit={PANEL_SPOTS.length} frustumCulled={false}>
-        <boxGeometry args={[0.045, 0.115, 1.42]} />
+        <boxGeometry args={[0.03, 0.075, 1.52]} />
         <meshStandardMaterial color={0x0a1f4d} roughness={0.4} />
         {PANEL_SPOTS.map(([x, z]) => (
-          <Instance key={`v${x},${z}`} position={[x, 1.2, z]} rotation={[-0.5, 0, 0]} />
+          <Instance key={`v${x},${z}`} position={[x, 1.0, z]} rotation={[PANEL_TILT, 0, 0]} />
         ))}
       </Instances>
       <Instances limit={PANEL_SPOTS.length} frustumCulled={false}>
-        <boxGeometry args={[2.02, 0.115, 0.045]} />
+        <boxGeometry args={[1.26, 0.075, 0.03]} />
         <meshStandardMaterial color={0x0a1f4d} roughness={0.4} />
         {PANEL_SPOTS.map(([x, z]) => (
-          <Instance key={`h${x},${z}`} position={[x, 1.2, z]} rotation={[-0.5, 0, 0]} />
+          <Instance key={`h${x},${z}`} position={[x, 1.0, z]} rotation={[PANEL_TILT, 0, 0]} />
         ))}
       </Instances>
-      {/* Mounting rails + legs. */}
-      {[-4.6, -3.6].map((z) => (
-        <mesh key={`rail${z}`} position={[-7.8, 0.55, z]} castShadow>
-          <boxGeometry args={[6.6, 0.12, 0.12]} />
-          <meshStandardMaterial color={0x9aa7b4} metalness={0.25} roughness={0.45} />
+      {/* White galvanised frames: one long rail under each row + front/back legs. */}
+      {PANEL_ROW_Z.map((z) => (
+        <mesh key={`rail${z}`} position={[-8, 0.95, z]} castShadow>
+          <boxGeometry args={[6.7, 0.07, 0.07]} />
+          <meshStandardMaterial color={0xe8ecef} metalness={0.35} roughness={0.4} />
         </mesh>
       ))}
-      {[-10.4, -5.2].map((x) =>
-        [-4.6, -3.6].map((z) => (
-          <mesh key={`leg${x},${z}`} position={[x, 0.27, z]} castShadow>
-            <boxGeometry args={[0.12, 0.55, 0.12]} />
-            <meshStandardMaterial color={0x78909c} metalness={0.2} roughness={0.5} />
-          </mesh>
-        )),
-      )}
+      <Instances limit={PANEL_ROW_Z.length * 8} castShadow frustumCulled={false}>
+        <boxGeometry args={[0.06, 1, 0.06]} />
+        <meshStandardMaterial color={0xe8ecef} metalness={0.35} roughness={0.4} />
+        {PANEL_ROW_Z.flatMap((z) =>
+          [-11.2, -9.3, -6.7, -4.8].flatMap((x) => [
+            <Instance key={`lf${x},${z}`} position={[x, 0.66, z + 0.6]} scale={[1, 1.32, 1]} />,
+            <Instance key={`lb${x},${z}`} position={[x, 0.34, z - 0.6]} scale={[1, 0.68, 1]} />,
+          ]),
+        )}
+      </Instances>
       </group>
       <group position={OFF.battery}>
       {/* Battery hut shell (the glowing charge bar lives in Dynamics). */}
@@ -1200,12 +1203,46 @@ const Flows = memo(function Flows() {
     },
     [cables],
   );
+  // Festoon string lights: coloured bulbs hung just under every cable.
+  const bulbs = useMemo(() => {
+    const pts: THREE.Vector3[] = [];
+    curves.forEach((c) => {
+      const n = Math.max(4, Math.round(c.getLength() / 0.9));
+      for (let k = 1; k < n; k += 1) pts.push(c.getPoint(k / n).add(new THREE.Vector3(0, -0.13, 0)));
+    });
+    const g = new THREE.SphereGeometry(0.075, 8, 6);
+    const m = new THREE.MeshBasicMaterial({ toneMapped: false });
+    const im = new THREE.InstancedMesh(g, m, pts.length);
+    const palette = [0xffd54f, 0xff5252, 0x42a5f5, 0x66bb6a, 0xfff3e0];
+    const o = new THREE.Object3D();
+    const col = new THREE.Color();
+    pts.forEach((pt, i) => {
+      o.position.copy(pt);
+      o.updateMatrix();
+      im.setMatrixAt(i, o.matrix);
+      im.setColorAt(i, col.setHex(palette[i % palette.length]));
+    });
+    im.instanceMatrix.needsUpdate = true;
+    if (im.instanceColor !== null) im.instanceColor.needsUpdate = true;
+    im.frustumCulled = false;
+    return im;
+  }, [curves]);
+  useEffect(
+    () => () => {
+      bulbs.geometry.dispose();
+      (bulbs.material as THREE.Material).dispose();
+      bulbs.dispose();
+    },
+    [bulbs],
+  );
   const phases = useRef<number[]>([0, 0, 0, 0, 0, 0]);
   const speeds = useRef<number[]>([0, 0, 0, 0, 0, 0]);
   const dummy = useMemo(() => new THREE.Object3D(), []);
 
   useFrame((_, rawDt) => {
     const dt = Math.min(rawDt, 0.1);
+    // Bulbs: soft coloured glass by day, glowing (bloom) at night.
+    (bulbs.material as THREE.MeshBasicMaterial).color.setScalar(0.7 + smoothSky.nightK * 1.1);
     for (let i = 0; i < FLOW_COUNT; i += 1) {
       const w = smoothScene[FLOW_DEFS[i].key];
       const target = Math.abs(w) > 2 ? Math.sign(w) * (0.3 + Math.abs(w) / 400) : 0;
@@ -1227,6 +1264,7 @@ const Flows = memo(function Flows() {
   return (
     <group>
       <primitive object={cables} />
+      <primitive object={bulbs} />
       <primitive object={mesh} />
     </group>
   );
