@@ -52,7 +52,7 @@ type BtnProps = {
 function Kbd({ k }: { k: string }) {
   return (
     <kbd
-      className="font-body hidden rounded border border-[rgba(255,255,255,0.14)] bg-white/5 px-1 text-[10px] leading-4 text-[#9aa7b4] md:inline-block"
+      className="font-body hidden rounded border border-[rgb(var(--fg-rgb) / 0.14)] bg-[rgb(var(--fg-rgb)/0.05)] px-1 text-[10px] leading-4 text-[var(--c-muted)] md:inline-block"
       aria-hidden
     >
       {k}
@@ -61,7 +61,7 @@ function Kbd({ k }: { k: string }) {
 }
 
 function Btn({ onClick, title, active, activeColor, children, label, kbd }: BtnProps) {
-  const color = active === true ? (activeColor ?? '#f5b301') : '#eef2f6';
+  const color = active === true ? (activeColor ?? '#f5b301') : 'var(--c-text)';
   return (
     <button
       type="button"
@@ -70,9 +70,10 @@ function Btn({ onClick, title, active, activeColor, children, label, kbd }: BtnP
       aria-pressed={active ?? false}
       className="font-body flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-medium transition-colors"
       style={{
-        background: active === true ? `${color}1f` : 'rgba(255,255,255,0.04)',
-        border: `1px solid ${active === true ? `${color}66` : 'rgba(255,255,255,0.10)'}`,
-        color,
+        background: active === true ? `${color}1f` : 'rgb(var(--fg-rgb) / 0.04)',
+        border: `1px solid ${active === true ? `${color}66` : 'rgb(var(--fg-rgb) / 0.10)'}`,
+        // Blend toward the theme text colour so accent labels stay legible in light mode.
+        color: active === true ? `color-mix(in srgb, ${color} 55%, var(--c-text))` : color,
         cursor: 'pointer',
       }}
     >
@@ -101,11 +102,9 @@ export function ScenarioBar({
 }: ScenarioBarProps) {
   return (
     <div
-      className="flex flex-wrap items-center gap-2 rounded-2xl p-3"
+      className="panel-surface flex flex-wrap items-center gap-2 rounded-2xl p-3"
       style={{
-        background: 'rgba(13,18,25,0.78)',
-        border: '1px solid rgba(255,255,255,0.08)',
-        backdropFilter: 'blur(12px)',
+        background: 'rgb(var(--panel-rgb) / 0.94)',
       }}
       role="toolbar"
       aria-label="Demo controls"
@@ -130,7 +129,7 @@ export function ScenarioBar({
         {paused ? <Play size={15} aria-hidden /> : <Pause size={15} aria-hidden />}
       </Btn>
 
-      <span className="mx-1 hidden h-6 w-px bg-[rgba(255,255,255,0.10)] sm:inline-block" aria-hidden />
+      <span className="mx-1 hidden h-6 w-px bg-[rgb(var(--fg-rgb) / 0.10)] sm:inline-block" aria-hidden />
 
       <Btn onClick={onDemo} title="Play scripted 90 s camera tour" label="Play demo">
         <Play size={15} aria-hidden />

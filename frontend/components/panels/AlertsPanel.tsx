@@ -28,17 +28,12 @@ function fmtClock(tHrs: number): string {
 export function AlertsPanel({ alerts }: AlertsPanelProps) {
   return (
     <section
-      className="rounded-2xl p-4 sm:p-5"
-      style={{
-        background: 'rgba(13,18,25,0.62)',
-        border: '1px solid rgba(255,255,255,0.08)',
-        backdropFilter: 'blur(12px)',
-      }}
+      className="panel-surface rounded-2xl p-4 sm:p-5"
     >
       <div className="mb-4 flex items-center gap-2">
         <ShieldAlert size={18} color="#f5b301" aria-hidden />
-        <h2 className="font-display text-base font-semibold text-[#eef2f6]">Alerts</h2>
-        <span className="font-body rounded border border-[rgba(255,255,255,0.12)] px-1.5 py-0.5 text-[10px] tracking-wider text-[#9aa7b4] uppercase">
+        <h2 className="font-display text-base font-semibold text-[var(--c-text)]">Alerts</h2>
+        <span className="font-body rounded border border-[rgb(var(--fg-rgb) / 0.12)] px-1.5 py-0.5 text-[10px] tracking-wider text-[var(--c-muted)] uppercase">
           sim
         </span>
         {alerts.length > 0 && (
@@ -49,7 +44,7 @@ export function AlertsPanel({ alerts }: AlertsPanelProps) {
       </div>
 
       {alerts.length === 0 ? (
-        <div className="font-body flex flex-col items-center gap-2 rounded-xl py-8 text-center text-sm text-[#9aa7b4]">
+        <div className="font-body flex flex-col items-center gap-2 rounded-xl py-8 text-center text-sm text-[var(--c-muted)]">
           <BellOff size={22} aria-hidden />
           <span>No alerts — grid nominal (simulation).</span>
         </div>
@@ -60,16 +55,16 @@ export function AlertsPanel({ alerts }: AlertsPanelProps) {
               key={a.id}
               className="flex items-start gap-2.5 rounded-xl p-3"
               style={{
-                background: 'rgba(255,255,255,0.03)',
-                border: '1px solid rgba(255,255,255,0.08)',
+                background: 'rgb(var(--fg-rgb) / 0.03)',
+                border: '1px solid rgb(var(--fg-rgb) / 0.08)',
                 borderLeft: `3px solid ${LEVEL_COLOR[a.level]}`,
               }}
             >
               <span className="mt-0.5 shrink-0">
                 <LevelIcon level={a.level} />
               </span>
-              <span className="font-body text-sm text-[#eef2f6]">{a.message}</span>
-              <span className="font-body ml-auto shrink-0 text-xs text-[#9aa7b4] tabular-nums">
+              <span className="font-body text-sm text-[var(--c-text)]">{a.message}</span>
+              <span className="font-body ml-auto shrink-0 text-xs text-[var(--c-muted)] tabular-nums">
                 {fmtClock(a.t)}
               </span>
             </li>

@@ -2,6 +2,7 @@
 
 import { BatteryCharging, Sun, Zap } from 'lucide-react';
 import {
+  Area,
   CartesianGrid,
   Line,
   LineChart,
@@ -36,18 +37,15 @@ function fmtClock(tHrs: number): string {
 function ChartTip({ active, payload, label }: TipProps) {
   if (active !== true || payload === undefined || payload.length === 0) return null;
   return (
-    <div
-      className="font-body rounded-lg px-3 py-2 text-xs tabular-nums"
-      style={{ background: '#0d1219', border: '1px solid rgba(255,255,255,0.12)', color: '#eef2f6' }}
-    >
-      <div className="mb-1 text-[#9aa7b4]">{typeof label === "number" ? fmtClock(label) : label} sim</div>
+    <div className="chart-tooltip font-body px-3 py-2 text-xs tabular-nums">
+      <div className="mb-1 text-[var(--c-muted)]">{typeof label === "number" ? fmtClock(label) : label} sim</div>
       {payload.map((p) => (
         <div key={p.name ?? 'v'} className="flex items-center gap-2">
           <span
             className="inline-block h-2 w-2 rounded-full"
             style={{ background: p.color ?? '#ffffff' }}
           />
-          <span className="text-[#9aa7b4]">{p.name}</span>
+          <span className="text-[var(--c-muted)]">{p.name}</span>
           <span className="ml-auto pl-3">{p.value} W</span>
         </div>
       ))}
@@ -62,10 +60,10 @@ function Bar({ label, display, pct, color }: BarProps) {
   return (
     <div>
       <div className="font-body mb-1 flex items-baseline justify-between text-xs">
-        <span className="text-[#9aa7b4]">{label}</span>
-        <span className="text-[#eef2f6] tabular-nums">{display}</span>
+        <span className="text-[var(--c-muted)]">{label}</span>
+        <span className="text-[var(--c-text)] tabular-nums">{display}</span>
       </div>
-      <div className="h-2 overflow-hidden rounded-full" style={{ background: 'rgba(255,255,255,0.08)' }}>
+      <div className="h-2 overflow-hidden rounded-full" style={{ background: 'rgb(var(--fg-rgb) / 0.08)' }}>
         <div
           className="h-full rounded-full transition-all duration-700 ease-out"
           style={{ width: `${clamped}%`, background: color }}
@@ -94,52 +92,47 @@ export function LiveEnergy({ solarW, soc, alloc, req, history, highlight }: Live
 
   return (
     <section
-      className="rounded-2xl p-4 sm:p-5"
-      style={{
-        background: 'rgba(13,18,25,0.62)',
-        border: '1px solid rgba(255,255,255,0.08)',
-        backdropFilter: 'blur(12px)',
-      }}
+      className="panel-surface rounded-2xl p-4 sm:p-5"
     >
       <div className="mb-4 flex items-center gap-2">
         <Zap size={18} color="#f5b301" aria-hidden />
-        <h2 className="font-display text-base font-semibold text-[#eef2f6]">Live energy</h2>
-        <span className="font-body rounded border border-[rgba(255,255,255,0.12)] px-1.5 py-0.5 text-[10px] tracking-wider text-[#9aa7b4] uppercase">
+        <h2 className="font-display text-base font-semibold text-[var(--c-text)]">Live energy</h2>
+        <span className="font-body rounded border border-[rgb(var(--fg-rgb) / 0.12)] px-1.5 py-0.5 text-[10px] tracking-wider text-[var(--c-muted)] uppercase">
           sim
         </span>
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div
-          className="rounded-xl p-3 transition-shadow"
+          className="metric-tile rounded-xl p-3 transition-shadow"
           style={{
-            background: hotSolar ? 'rgba(245,179,1,0.10)' : 'rgba(255,255,255,0.03)',
-            border: `1px solid ${hotSolar ? 'rgba(245,179,1,0.65)' : 'rgba(255,255,255,0.08)'}`,
+            background: hotSolar ? 'rgba(245,179,1,0.10)' : 'rgb(var(--fg-rgb) / 0.03)',
+            border: `1px solid ${hotSolar ? 'rgba(245,179,1,0.65)' : 'rgb(var(--fg-rgb) / 0.08)'}`,
             boxShadow: hotSolar ? '0 0 0 1px rgba(245,179,1,0.5), 0 0 18px rgba(245,179,1,0.25)' : 'none',
           }}
         >
-          <div className="font-body mb-1 flex items-center gap-2 text-xs text-[#9aa7b4]">
+          <div className="font-body mb-1 flex items-center gap-2 text-xs text-[var(--c-muted)]">
             <Sun size={14} color="#f5b301" aria-hidden /> Solar now
           </div>
-          <div className="font-display text-2xl font-semibold text-[#eef2f6] tabular-nums">
-            {Math.round(solarW).toLocaleString()} <span className="text-sm font-normal text-[#9aa7b4]">W</span>
+          <div className="font-display text-2xl font-semibold text-[var(--c-text)] tabular-nums">
+            {Math.round(solarW).toLocaleString()} <span className="text-sm font-normal text-[var(--c-muted)]">W</span>
           </div>
         </div>
         <div
-          className="rounded-xl p-3 transition-shadow"
+          className="metric-tile rounded-xl p-3 transition-shadow"
           style={{
-            background: hotBatt ? 'rgba(61,220,132,0.10)' : 'rgba(255,255,255,0.03)',
-            border: `1px solid ${hotBatt ? 'rgba(61,220,132,0.65)' : 'rgba(255,255,255,0.08)'}`,
+            background: hotBatt ? 'rgba(61,220,132,0.10)' : 'rgb(var(--fg-rgb) / 0.03)',
+            border: `1px solid ${hotBatt ? 'rgba(61,220,132,0.65)' : 'rgb(var(--fg-rgb) / 0.08)'}`,
             boxShadow: hotBatt ? '0 0 0 1px rgba(61,220,132,0.5), 0 0 18px rgba(61,220,132,0.25)' : 'none',
           }}
         >
-          <div className="font-body mb-1 flex items-center gap-2 text-xs text-[#9aa7b4]">
+          <div className="font-body mb-1 flex items-center gap-2 text-xs text-[var(--c-muted)]">
             <BatteryCharging size={14} color="#3ddc84" aria-hidden /> Battery
           </div>
-          <div className="font-display text-2xl font-semibold text-[#eef2f6] tabular-nums">
-            {Math.round(soc)} <span className="text-sm font-normal text-[#9aa7b4]">% SOC</span>
+          <div className="font-display text-2xl font-semibold text-[var(--c-text)] tabular-nums">
+            {Math.round(soc)} <span className="text-sm font-normal text-[var(--c-muted)]">% SOC</span>
           </div>
-          <div className="font-body mt-0.5 text-xs text-[#9aa7b4] tabular-nums">{battLabel}</div>
+          <div className="font-body mt-0.5 text-xs text-[var(--c-muted)] tabular-nums">{battLabel}</div>
         </div>
       </div>
 
@@ -158,15 +151,15 @@ export function LiveEnergy({ solarW, soc, alloc, req, history, highlight }: Live
       </div>
 
       <div className="mt-4">
-        <div className="font-body mb-2 text-xs text-[#9aa7b4]">24 h solar vs load (simulation)</div>
+        <div className="font-body mb-2 text-xs text-[var(--c-muted)]">24 h solar vs load (simulation)</div>
         <div className="h-48 w-full">
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={history} margin={{ top: 4, right: 8, bottom: 0, left: -12 }}>
-              <CartesianGrid stroke="rgba(255,255,255,0.08)" vertical={false} />
+              <CartesianGrid stroke="var(--chart-grid)" vertical={false} />
               <XAxis
                 dataKey="t"
-                tick={{ fill: '#9aa7b4', fontSize: 11 }}
-                axisLine={{ stroke: 'rgba(255,255,255,0.08)' }}
+                tick={{ fill: 'var(--c-muted)', fontSize: 11 }}
+                axisLine={{ stroke: 'var(--chart-grid)' }}
                 tickLine={false}
                 tickFormatter={(v: number) => {
                   const h = Math.floor(v) % 24;
@@ -175,14 +168,33 @@ export function LiveEnergy({ solarW, soc, alloc, req, history, highlight }: Live
                 }}
               />
               <YAxis
-                tick={{ fill: '#9aa7b4', fontSize: 11 }}
+                tick={{ fill: 'var(--c-muted)', fontSize: 11 }}
                 axisLine={false}
                 tickLine={false}
                 tickFormatter={(v: number) => `${v >= 1000 ? `${v / 1000}k` : v}`}
               />
-              <Tooltip content={<ChartTip />} />
-              <Line type="monotone" dataKey="solar" name="Solar" stroke="#f5b301" strokeWidth={2} dot={false} isAnimationActive={false} />
-              <Line type="monotone" dataKey="load" name="Load" stroke="#35d3ff" strokeWidth={2} dot={false} isAnimationActive={false} />
+              <Tooltip content={<ChartTip />} cursor={{ stroke: 'rgb(var(--fg-rgb) / 0.32)', strokeDasharray: '4 4' }} />
+              <Area
+                type="monotone"
+                dataKey="solar"
+                name="Solar"
+                stroke="#f5b301"
+                strokeWidth={2}
+                fill="#f5b301"
+                fillOpacity={0.12}
+                activeDot={{ r: 4, strokeWidth: 0 }}
+                isAnimationActive={false}
+              />
+              <Line
+                type="monotone"
+                dataKey="load"
+                name="Load"
+                stroke="#35d3ff"
+                strokeWidth={2}
+                dot={false}
+                activeDot={{ r: 4, strokeWidth: 0 }}
+                isAnimationActive={false}
+              />
             </LineChart>
           </ResponsiveContainer>
         </div>

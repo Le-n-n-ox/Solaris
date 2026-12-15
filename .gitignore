@@ -10,6 +10,7 @@ frontend/node_modules/
 .next/
 frontend/.next/
 frontend/.next-verify/
+frontend/.next-test/
 frontend/out/
 dist/
 build/
