@@ -34,6 +34,8 @@ Keep one hand on the keyboard. Timings assume x1 and a fresh start (≈06:00).
 | 2:35 | **P**, click clinic | "Presentation mode for the projector. Click any building." | Full-bleed 3D, floating decision card, camera glide + panel highlight |
 | 2:55 | **P**, **Space** | "Space pauses anywhere. All figures are simulation, all assumptions on screen." | Paused clock, honesty badges |
 
+**Payments add-on (about 30 s; slot it in after 0:25, or replace the 3 key there):** press **C** and say: *"A rider pays for the charge by M-Pesa or card through Paystack (test mode, no real money). The paid charge goes straight to the optimizer, so it's still scheduled into solar surplus and the clinic stays protected."* Pay with test card `4084 0840 8408 4081`, CVV `408`, any future expiry. The bike rides in and the operator ledger shows the revenue (doc §6.2). If there's no internet, click **Simulate payment (offline demo)**. See `PAYSTACK_SETUP.md`.
+
 Backup if anything glitches: `solaris3d.html` still opens the Night-0 scene.
 
 ## Numbers to quote (and their honest caveats)
