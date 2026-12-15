@@ -90,6 +90,8 @@ export class PayError extends Error {
   constructor(
     message: string,
     public readonly offline: boolean,
+    /** Paystack sandbox declined a real phone: only its test number works in test mode. */
+    public readonly sandboxNumberRequired = false,
   ) {
     super(message);
   }
@@ -118,8 +120,8 @@ async function call<T>(path: string, init?: RequestInit, timeoutMs = 15000): Pro
   if (!res.ok) {
     const detail = (body as { detail?: unknown } | null)?.detail;
     if (detail && typeof detail === "object") {
-      const d = detail as { message?: string; offline?: boolean };
-      throw new PayError(d.message ?? "Payment failed.", d.offline === true);
+      const d = detail as { message?: string; offline?: boolean; sandbox_number_required?: boolean };
+      throw new PayError(d.message ?? "Payment failed.", d.offline === true, d.sandbox_number_required === true);
     }
     // 5xx from the Next proxy itself means the backend is down.
     throw new PayError(typeof detail === "string" ? detail : `Payment error (HTTP ${res.status}).`, res.status >= 500 && detail === undefined);

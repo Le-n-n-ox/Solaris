@@ -167,7 +167,11 @@ class PaystackUnreachable(Exception):
 
 
 class PaystackError(Exception):
-    """Paystack answered with an error."""
+    """Paystack answered with an error. `data` keeps Paystack's `data` object (e.g. gateway_response)."""
+
+    def __init__(self, message: str, data: dict[str, Any] | None = None) -> None:
+        super().__init__(message)
+        self.data = data or {}
 
 
 def paystack_request(method: str, path: str, payload: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -189,7 +193,8 @@ def paystack_request(method: str, path: str, payload: dict[str, Any] | None = No
     except ValueError:
         raise PaystackError(f"Paystack returned HTTP {r.status_code}") from None
     if r.status_code >= 400 or not body.get("status"):
-        raise PaystackError(str(body.get("message") or f"HTTP {r.status_code}"))
+        data = body.get("data") if isinstance(body.get("data"), dict) else None
+        raise PaystackError(str(body.get("message") or f"HTTP {r.status_code}"), data)
     return body
 
 
@@ -354,6 +359,25 @@ def initialize(body: InitIn) -> dict[str, Any]:
     }
 
 
+TEST_MPESA_NUMBER = "0710 000 000"
+
+
+def _mpesa_error(reason: str) -> dict[str, Any]:
+    """Turn Paystack's decline text into something a presenter can act on."""
+    if "test mobile money number" in reason.lower():
+        return {
+            "offline": False,
+            "sandbox_number_required": True,
+            "test_number": TEST_MPESA_NUMBER,
+            "message": (
+                "Paystack's sandbox only accepts its test number, so it does not send prompts to real phones. "
+                f"Use {TEST_MPESA_NUMBER} for the demo (it approves instantly). Real prompts need live Paystack keys."
+            ),
+            "paystack_reason": reason,
+        }
+    return {"offline": False, "message": f"M-Pesa: {reason}", "paystack_reason": reason}
+
+
 # Paystack statuses that mean "the customer still has to act / wait".
 MPESA_WAITING = {"pay_offline", "pending", "ongoing", "processing", "send_otp", "send_pin", "send_phone"}
 
@@ -388,7 +412,8 @@ def mpesa(body: MpesaIn) -> dict[str, Any]:
         raise HTTPException(status_code=503, detail={"offline": True, "message": "Paystack is unreachable (no internet?)."}) from None
     except PaystackError as exc:
         store.set_payment_status(reference, "failed")
-        raise HTTPException(status_code=502, detail={"offline": False, "message": f"Paystack: {exc}"}) from None
+        reason = str(exc.data.get("gateway_response") or exc.data.get("message") or exc)
+        raise HTTPException(status_code=402, detail=_mpesa_error(reason)) from None
     data = res.get("data") or {}
     status = str(data.get("status", ""))
     out: dict[str, Any] = {
@@ -413,7 +438,7 @@ def mpesa(body: MpesaIn) -> dict[str, Any]:
     elif status == "failed":
         store.set_payment_status(reference, "failed")
         msg = data.get("gateway_response") or data.get("message") or "M-Pesa payment failed."
-        raise HTTPException(status_code=402, detail={"offline": False, "message": str(msg)})
+        raise HTTPException(status_code=402, detail=_mpesa_error(str(msg)))
     out["payment"] = _public(store.get_payment(reference))
     return out
 

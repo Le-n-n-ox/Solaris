@@ -27,7 +27,7 @@ type Phase =
   | { kind: 'working'; text: string }
   | { kind: 'waiting'; reference: string; phone: string; text: string; until: number }
   | { kind: 'done'; payment: Payment; local?: boolean }
-  | { kind: 'error'; text: string; offline: boolean };
+  | { kind: 'error'; text: string; offline: boolean; sandboxNumber?: boolean };
 
 export interface ChargeCheckoutProps {
   /** Called when the backend is unreachable and the user runs the offline simulated payment. */
@@ -154,7 +154,7 @@ export function ChargeCheckout({ onLocalSimulate, onPaid, compact }: ChargeCheck
       }
     } catch (e) {
       const err = e instanceof PayError ? e : new PayError('M-Pesa request failed.', false);
-      setPhase({ kind: 'error', text: err.message, offline: err.offline });
+      setPhase({ kind: 'error', text: err.message, offline: err.offline, sandboxNumber: err.sandboxNumberRequired });
     }
   }, [pkg, phone, email, finish]);
 
@@ -404,9 +404,26 @@ export function ChargeCheckout({ onLocalSimulate, onPaid, compact }: ChargeCheck
         </label>
       )}
 
-      {phase.kind === 'error' && (
+      {phase.kind === 'error' && !phase.sandboxNumber && (
         <div className="flex items-start gap-2 rounded-xl border border-[#ff5d5d]/40 bg-[#ff5d5d]/10 px-3 py-2 text-xs text-[#ffb3b3]">
           <CircleAlert size={14} className="mt-0.5 shrink-0" aria-hidden /> {phase.text}
+        </div>
+      )}
+      {phase.kind === 'error' && phase.sandboxNumber && (
+        <div className="flex flex-col gap-2 rounded-xl border border-[#f5b301]/40 bg-[#f5b301]/10 px-3 py-2.5 text-xs text-[#ffe3a3]">
+          <div className="flex items-start gap-2">
+            <CircleAlert size={14} className="mt-0.5 shrink-0" aria-hidden /> {phase.text}
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setPhone('0710 000 000');
+              setPhase({ kind: 'idle' });
+            }}
+            className="self-start rounded-lg bg-[#f5b301] px-3 py-1.5 text-xs font-bold text-[#2a1d00]"
+          >
+            Use 0710 000 000
+          </button>
         </div>
       )}
       {liveKeys && (

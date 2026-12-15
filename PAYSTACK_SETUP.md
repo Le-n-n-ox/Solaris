@@ -34,7 +34,7 @@ Choose the **M-Pesa prompt** tab, enter a Kenyan number in any common format (`0
 
 **Sandbox behaviour (important):**
 - **Paystack's test number `0710 000 000` (`+254 710 000 000`) approves instantly, with no prompt.** Verified live on 2026-12-15 against your test keys: status `success`, channel `mobile_money`, "Approved". There's a one-click link to it under the phone field.
-- **Paystack's docs don't say whether test mode sends a real PIN prompt to a real phone.** Try your own number. If no prompt arrives, that is the sandbox, not the app: real STK prompts generally need **live** keys and an activated Paystack business. The app would then show the countdown and time out after 3 minutes without charging.
+- **Confirmed: Paystack's sandbox does not send prompts to real phones.** On 2026-12-15, two attempts with a real Safaricom number were declined by Paystack with *"Declined. Please use the test mobile money number since you are doing a test transaction."* The app now shows this plainly, with a **Use 0710 000 000** button. Real PIN prompts need **live** Paystack keys, which means real money and an activated business account; this demo refuses live keys by design.
 - **The full phone number is never sent back to the browser or stored.** Only a masked version is shown.
 
 ## 3. Keys (`.env` in the project root, never committed)
@@ -112,7 +112,7 @@ Either way the bike still rides in and charges, and the UI never claims money mo
 - **Browser (Playwright, `frontend/scripts/verify-payments.mjs`):** pay dialog, rider page and callback page render with no console errors. Screenshots are in `docs/screenshots/10-…12-…`.
 - **Live sandbox, real Paystack test keys:** an M-Pesa charge to the test number was approved, confirmed, and started the e-boda charge. Run in the browser on the rider page with `frontend/scripts/verify-mpesa.mjs`; screenshots `13-…14-…`.
 - **Waiting-for-approval screen** (`pay_offline` → countdown → Paid ✓) checked in the browser with a mocked Paystack reply (screenshot `15-…`), and covered by pytest. 5 M-Pesa tests: invalid number rejected, prompt then webhook fulfils once, pending stays pending, instant success, failure reason shown.
-- **Not tested: a real phone receiving a sandbox prompt.** It depends on Paystack (see §2).
+- **A real phone in the sandbox is declined by Paystack** (confirmed against your account; see §2).
 
 ## 9. Known issues
 

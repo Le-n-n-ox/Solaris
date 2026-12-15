@@ -264,3 +264,20 @@ def test_invalid_email_falls_back_to_default(client, fake):
     assert fake.calls[0][2]["email"] == "rider@example.com"
     _mpesa(client, phone="0712345678")
     assert fake.last_charge["email"] == "rider@example.com"
+
+
+def test_sandbox_decline_of_real_number_is_explained(client, monkeypatch):
+    # Exactly what Paystack test mode answers for a real (non-test) M-Pesa number.
+    def declined(method, path, payload=None):
+        raise payments.PaystackError("Charge attempted", {
+            "status": "failed",
+            "gateway_response": "Declined. Please use the test mobile money number since you are doing a test transaction.",
+        })
+    monkeypatch.setattr(payments, "paystack_request", declined)
+    r = _mpesa(client, phone="0712 345 678")
+    assert r.status_code == 402
+    detail = r.json()["detail"]
+    assert detail["sandbox_number_required"] is True
+    assert detail["test_number"] == "0710 000 000"
+    assert "Charge attempted" not in detail["message"]
+    assert not state.ev["active"]
