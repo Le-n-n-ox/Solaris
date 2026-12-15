@@ -42,9 +42,17 @@ export function allocate(
   let action: string;
 
   if (soc <= SOC_FLOOR) {
-    headline = "Low battery — critical loads only";
-    reason = `Battery at ${soc.toFixed(0)}% (floor ${SOC_FLOOR}%). Shops and EV charging are off; the clinic stays served.`;
+    // Doc §3.5 step 5: spare solar after critical loads recharges the battery (clamped below),
+    // so a low battery recovers instead of staying stuck below the floor.
+    charge = R;
     action = "shed-non-critical";
+    if (solarW > clinic + homes + 1) {
+      headline = "Low battery — recharging from solar, critical loads only";
+      reason = `Battery at ${soc.toFixed(0)}% (floor ${SOC_FLOOR}%). Shops and EV stay off while spare solar recharges the battery; the clinic stays served.`;
+    } else {
+      headline = "Low battery — critical loads only";
+      reason = `Battery at ${soc.toFixed(0)}% (floor ${SOC_FLOOR}%). Shops and EV charging are off; the clinic stays served.`;
+    }
   } else if (R >= req.shops + req.ev) {
     shops = req.shops;
     ev = req.ev;

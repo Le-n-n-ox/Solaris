@@ -46,11 +46,17 @@ describe("critical load protection (§4.5: never unserved)", () => {
 });
 
 describe("battery limits", () => {
-  it("low battery (soc <= floor): only critical loads, EV off", () => {
+  it("low battery (soc <= floor): only critical loads, EV off, spare solar recharges", () => {
     const r = allocate(300, SOC_FLOOR, REQ, false);
     expect(r.clinic).toBe(100);
     expect(r.shops).toBe(0);
     expect(r.ev).toBe(0);
+    // Doc §3.5 step 5: spare solar recharges the battery so it can recover.
+    expect(r.batteryCharge).toBe(300 - r.clinic - r.homes);
+  });
+
+  it("low battery at night: nothing to recharge with", () => {
+    const r = allocate(0, 10, REQ, false);
     expect(r.batteryCharge).toBe(0);
   });
 

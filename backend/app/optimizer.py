@@ -80,13 +80,22 @@ def allocate(
     if soc <= SOC_FLOOR:
         shops = 0.0
         ev = 0.0
-        charge = 0.0
+        # Doc §3.5 step 5: any solar left after critical loads recharges the battery,
+        # so a low battery recovers instead of staying stuck below the floor.
+        charge = r
         action = "shed-non-critical"
-        headline = "Low battery — critical loads only"
-        reason = (
-            f"Battery SOC {soc:.0f}% is at or below the {SOC_FLOOR:.0f}% floor, "
-            "so shops and EV charging are shed to protect reserves for the clinic and homes."
-        )
+        if solar_w > clinic + homes + 1:
+            headline = "Low battery — recharging from solar, critical loads only"
+            reason = (
+                f"Battery SOC {soc:.0f}% is at or below the {SOC_FLOOR:.0f}% floor: shops and EV charging "
+                "stay shed while spare solar recharges the battery; the clinic and homes are served."
+            )
+        else:
+            headline = "Low battery — critical loads only"
+            reason = (
+                f"Battery SOC {soc:.0f}% is at or below the {SOC_FLOOR:.0f}% floor, "
+                "so shops and EV charging are shed to protect reserves for the clinic and homes."
+            )
     elif r >= shops_req + ev_req:
         shops = shops_req
         ev = ev_req

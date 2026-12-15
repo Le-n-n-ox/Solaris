@@ -38,7 +38,17 @@ def test_table_keys_and_headline():
 def test_floor_sheds_noncritical():
     for soc in (0, 5, 10, 19.9, 20.0):
         a = allocate(500, soc, REQ)
-        assert (a["shops"], a["ev"], a["battery_charge"]) == (0, 0, 0), soc
+        assert (a["shops"], a["ev"]) == (0, 0), soc
+        # Doc §3.5 step 5: spare solar after critical loads recharges the battery,
+        # so a low battery recovers instead of staying stuck below the floor.
+        spare = 500 - a["clinic"] - a["homes"]
+        assert a["battery_charge"] == min(spare, 400), soc
+        assert a["discharge_w"] == 0, soc
+
+
+def test_floor_at_night_does_not_charge():
+    a = allocate(0, 10, REQ)
+    assert (a["shops"], a["ev"], a["battery_charge"]) == (0, 0, 0)
 
 
 def test_just_above_floor_serves_again():
