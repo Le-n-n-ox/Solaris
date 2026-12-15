@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { themeColors } from "@/lib/themes";
 import styles from "./landing.module.css";
 
 interface Particle {
@@ -82,7 +83,7 @@ export function ConstellationBg(): React.JSX.Element {
           const b = particles[j];
           const d = Math.hypot(a.x - b.x, a.y - b.y);
           if (d < 170) {
-            ctx.strokeStyle = `rgba(94,234,212,${0.22 * (1 - d / 170)})`;
+            ctx.strokeStyle = `rgba(${themeColors().accent2},${0.22 * (1 - d / 170)})`;
             ctx.beginPath();
             ctx.moveTo(a.x + (ox * a.r) / 3, a.y + (oy * a.r) / 3);
             ctx.lineTo(b.x + (ox * b.r) / 3, b.y + (oy * b.r) / 3);
@@ -93,8 +94,8 @@ export function ConstellationBg(): React.JSX.Element {
 
       for (const p of particles) {
         const pu = 0.6 + 0.4 * Math.sin(t / 700 + p.x);
-        ctx.fillStyle = p.hot ? `rgba(200,245,66,${pu})` : "rgba(94,234,212,.85)";
-        ctx.shadowColor = p.hot ? "#c8f542" : "#5eead4";
+        ctx.fillStyle = p.hot ? `rgba(${themeColors().accent},${pu})` : `rgba(${themeColors().accent2},.85)`;
+        ctx.shadowColor = p.hot ? themeColors().accentHex : themeColors().accent2Hex;
         ctx.shadowBlur = 14;
         ctx.beginPath();
         ctx.arc(p.x + (ox * p.r) / 3, p.y + (oy * p.r) / 3, p.r, 0, Math.PI * 2);

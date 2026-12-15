@@ -179,7 +179,7 @@ export const kes = (n: number): string => `KES ${n.toLocaleString("en-KE", { max
 
 export const STATUS_STYLE: Record<Payment["status"], { label: string; color: string }> = {
   paid: { label: "Paid (test)", color: "#3ddc84" },
-  simulated: { label: "Simulated", color: "#c79bff" },
+  simulated: { label: "Simulated", color: "#5eead4" },
   pending: { label: "Pending", color: "#f5b301" },
   failed: { label: "Failed", color: "#ff5d5d" },
   mismatch: { label: "Rejected", color: "#ff5d5d" },

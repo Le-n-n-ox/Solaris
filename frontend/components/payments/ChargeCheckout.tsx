@@ -216,39 +216,39 @@ export function ChargeCheckout({ onLocalSimulate, onPaid, compact }: ChargeCheck
     return (
       <div className="flex flex-col gap-3">
         <div className="flex items-center gap-2">
-          <CheckCircle2 size={22} color={st.color} aria-hidden />
+          <CheckCircle2 size={26} color={st.color} className="pop-check" aria-hidden />
           <div>
             <div className="font-display text-base font-semibold">
               {p.status === 'simulated' ? 'Simulated payment recorded' : 'Paid ✓ — charging scheduled'}
             </div>
-            <div className="text-xs text-[#9aa7b4]">
+            <div className="text-xs text-[var(--c-muted)]">
               Solaris now decides when and how fast the e-boda charges. Watch it ride in.
             </div>
           </div>
         </div>
-        <dl className="grid grid-cols-2 gap-x-4 gap-y-1.5 rounded-xl border border-white/10 bg-white/[0.03] p-3 text-xs">
-          <dt className="text-[#9aa7b4]">Reference</dt>
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-1.5 rounded-xl border border-[var(--c-accent)]/15 bg-[rgb(var(--fg-rgb)/0.03)] p-3 text-xs">
+          <dt className="text-[var(--c-muted)]">Reference</dt>
           <dd className="truncate text-right font-mono">{p.reference}</dd>
-          <dt className="text-[#9aa7b4]">Package</dt>
+          <dt className="text-[var(--c-muted)]">Package</dt>
           <dd className="text-right">{p.package_label} · {p.kwh} kWh</dd>
-          <dt className="text-[#9aa7b4]">Amount</dt>
+          <dt className="text-[var(--c-muted)]">Amount</dt>
           <dd className="text-right font-semibold">{kes(p.amount_kes)}</dd>
-          <dt className="text-[#9aa7b4]">Status</dt>
+          <dt className="text-[var(--c-muted)]">Status</dt>
           <dd className="text-right font-semibold" style={{ color: st.color }}>{st.label}</dd>
           {p.provider === 'daraja' && p.note && (
             <>
-              <dt className="text-[#9aa7b4]">M-Pesa</dt>
+              <dt className="text-[var(--c-muted)]">M-Pesa</dt>
               <dd className="text-right">{p.note}</dd>
             </>
           )}
           {p.channel && (
             <>
-              <dt className="text-[#9aa7b4]">Channel</dt>
+              <dt className="text-[var(--c-muted)]">Channel</dt>
               <dd className="text-right capitalize">{p.channel.replace('_', ' ')}</dd>
             </>
           )}
         </dl>
-        <p className="text-[11px] text-[#9aa7b4]">
+        <p className="text-[11px] text-[var(--c-muted)]">
           {p.status === 'simulated'
             ? 'Simulated: no payment provider was contacted and no money moved.'
             : p.provider === 'daraja'
@@ -259,7 +259,7 @@ export function ChargeCheckout({ onLocalSimulate, onPaid, compact }: ChargeCheck
         <button
           type="button"
           onClick={() => setPhase({ kind: 'idle' })}
-          className="rounded-lg border border-white/15 px-3 py-2 text-xs font-semibold text-[#9aa7b4] hover:text-white"
+          className="btn-ghost px-4 py-2 text-xs font-semibold"
         >
           New charge
         </button>
@@ -270,18 +270,18 @@ export function ChargeCheckout({ onLocalSimulate, onPaid, compact }: ChargeCheck
   if (phase.kind === 'waiting') {
     const left = Math.max(0, Math.ceil((phase.until - now) / 1000));
     return (
-      <div className="flex flex-col items-center gap-3 rounded-xl border border-[#3ddc84]/40 bg-[#3ddc84]/[0.06] p-5 text-center">
-        <span className="relative flex h-14 w-14 items-center justify-center rounded-full bg-[#3ddc84]/15">
-          <span className="absolute inset-0 animate-ping rounded-full bg-[#3ddc84]/20" aria-hidden />
-          <PhoneCall size={26} className="text-[#3ddc84]" aria-hidden />
+      <div className="flex flex-col items-center gap-3 rounded-xl border border-[var(--c-accent)]/40 bg-[var(--c-accent)]/[0.06] p-5 text-center">
+        <span className="relative flex h-14 w-14 items-center justify-center rounded-full bg-[var(--c-accent)]/15">
+          <span className="absolute inset-0 animate-ping rounded-full bg-[var(--c-accent)]/20" aria-hidden />
+          <PhoneCall size={26} className="text-[var(--c-accent)]" aria-hidden />
         </span>
         <div className="font-display text-base font-semibold">M-Pesa prompt sent to {phase.phone}</div>
-        <p className="text-xs leading-snug text-[#9aa7b4]">{phase.text}</p>
-        <div className="flex items-center gap-2 text-xs text-[#9aa7b4] tabular-nums">
+        <p className="text-xs leading-snug text-[var(--c-muted)]">{phase.text}</p>
+        <div className="flex items-center gap-2 text-xs text-[var(--c-muted)] tabular-nums">
           <Loader2 size={13} className="animate-spin" aria-hidden /> Waiting for approval · {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}
         </div>
-        <p className="text-[10px] text-[#9aa7b4]/80">Ref {phase.reference} · sandbox / test mode</p>
-        <button type="button" onClick={cancelWaiting} className="rounded-lg border border-white/15 px-3 py-1.5 text-xs font-semibold text-[#9aa7b4] hover:text-white">
+        <p className="text-[10px] text-[var(--c-muted)]/80">Ref {phase.reference} · sandbox / test mode</p>
+        <button type="button" onClick={cancelWaiting} className="btn-ghost px-4 py-1.5 text-xs font-semibold">
           Cancel
         </button>
       </div>
@@ -291,15 +291,15 @@ export function ChargeCheckout({ onLocalSimulate, onPaid, compact }: ChargeCheck
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-1.5">
-        <span className="rounded-md border border-[#c79bff]/50 bg-[#c79bff]/10 px-2 py-0.5 text-[10px] font-bold tracking-wider text-[#c79bff]">
+        <span className="rounded-md border border-[var(--c-accent2)]/50 bg-[var(--c-accent2)]/10 px-2 py-0.5 text-[10px] font-bold tracking-wider text-[var(--c-accent2)]">
           {cardOn || !mpesaOn ? 'TEST MODE — NO REAL MONEY' : `SAFARICOM SANDBOX · KES ${cfg?.daraja_sandbox_amount ?? 1} PROMPTS`}
         </span>
         {cfg && (
           <span
             className="flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-semibold"
             style={{
-              color: cfg.tariff === 'solar' ? '#f5b301' : '#9aa7b4',
-              borderColor: cfg.tariff === 'solar' ? '#f5b30155' : 'rgba(255,255,255,0.15)',
+              color: cfg.tariff === 'solar' ? '#f5b301' : 'var(--c-muted)',
+              borderColor: cfg.tariff === 'solar' ? '#f5b30155' : 'rgb(var(--fg-rgb) / 0.15)',
             }}
           >
             {cfg.tariff === 'solar' ? <Leaf size={11} aria-hidden /> : <Moon size={11} aria-hidden />}
@@ -312,8 +312,8 @@ export function ChargeCheckout({ onLocalSimulate, onPaid, compact }: ChargeCheck
         <div
           className="rounded-xl border px-3 py-2 text-xs leading-snug"
           style={{
-            borderColor: rec.kind === 'solar' ? '#3ddc8455' : rec.kind === 'peak' ? '#f5b30155' : 'rgba(255,255,255,0.1)',
-            background: rec.kind === 'solar' ? '#3ddc8412' : rec.kind === 'peak' ? '#f5b30112' : 'rgba(255,255,255,0.03)',
+            borderColor: rec.kind === 'solar' ? '#3ddc8455' : rec.kind === 'peak' ? '#f5b30155' : 'rgb(var(--fg-rgb) / 0.1)',
+            background: rec.kind === 'solar' ? '#3ddc8412' : rec.kind === 'peak' ? '#f5b30112' : 'rgb(var(--fg-rgb) / 0.03)',
           }}
         >
           <span className="font-semibold">Solaris recommends: </span>
@@ -331,24 +331,21 @@ export function ChargeCheckout({ onLocalSimulate, onPaid, compact }: ChargeCheck
               role="radio"
               aria-checked={on}
               onClick={() => setPkg(p.id)}
-              className="rounded-xl border p-3 text-left transition-colors"
-              style={{
-                borderColor: on ? '#35d3ff' : 'rgba(255,255,255,0.1)',
-                background: on ? 'rgba(53,211,255,0.08)' : 'rgba(255,255,255,0.03)',
-              }}
+              className="pkg p-3 text-left"
             >
               <div className="flex items-center gap-1.5 text-sm font-semibold">
-                <PlugZap size={14} color="#35d3ff" aria-hidden /> {p.label}
+                <PlugZap size={14} color="var(--c-accent)" aria-hidden /> {p.label}
+                {on && <CheckCircle2 size={15} color="var(--c-accent)" className="pop-check ml-auto" aria-hidden />}
               </div>
-              <div className="font-display mt-1 text-lg font-bold tabular-nums">{kes(p.amount_kes)}</div>
-              <div className="text-[11px] text-[#9aa7b4]">{p.kwh} kWh · {p.blurb}</div>
+              <div className="font-display mt-1 text-xl font-bold tabular-nums" style={{ color: on ? 'var(--c-accent)' : undefined }}>{kes(p.amount_kes)}</div>
+              <div className="text-[11px] text-[var(--c-muted)]">{p.kwh} kWh · {p.blurb}</div>
             </button>
           );
         })}
       </div>
 
       {mpesaOn && cardOn && (
-        <div className="grid grid-cols-2 gap-1 rounded-xl border border-white/10 bg-black/20 p-1" role="tablist" aria-label="Payment method">
+        <div className="grid grid-cols-2 gap-1 rounded-full border border-[var(--c-accent)]/20 bg-[rgb(var(--fg-rgb)/0.05)] p-1" role="tablist" aria-label="Payment method">
           {([
             ['mpesa', 'M-Pesa prompt', <PhoneCall key="i" size={13} aria-hidden />],
             ['card', 'Card / checkout', <CreditCard key="i" size={13} aria-hidden />],
@@ -359,10 +356,10 @@ export function ChargeCheckout({ onLocalSimulate, onPaid, compact }: ChargeCheck
               role="tab"
               aria-selected={m === id}
               onClick={() => setMethod(id)}
-              className="flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors"
+              className="flex items-center justify-center gap-1.5 rounded-full px-2 py-1.5 text-xs font-semibold transition-colors"
               style={{
-                background: m === id ? (id === 'mpesa' ? '#3ddc84' : '#35d3ff') : 'transparent',
-                color: m === id ? '#05222b' : '#9aa7b4',
+                background: m === id ? 'var(--c-accent)' : 'transparent',
+                color: m === id ? 'var(--c-bg)' : 'var(--c-muted)',
               }}
             >
               {icon} {label}
@@ -372,7 +369,7 @@ export function ChargeCheckout({ onLocalSimulate, onPaid, compact }: ChargeCheck
       )}
 
       {mpesaOn && m === 'mpesa' && (
-        <label className="flex flex-col gap-1 text-[11px] text-[#9aa7b4]">
+        <label className="flex flex-col gap-1 text-[11px] text-[var(--c-muted)]">
           M-Pesa phone number
           <input
             type="tel"
@@ -381,9 +378,9 @@ export function ChargeCheckout({ onLocalSimulate, onPaid, compact }: ChargeCheck
             placeholder="0712 345 678"
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
-            className="rounded-lg border border-white/15 bg-black/30 px-3 py-2 text-base tracking-wide text-white outline-none focus:border-[#3ddc84]"
+            className="field px-3 py-2.5 text-base tracking-wide"
           />
-          <span className="text-[10px] leading-snug text-[#9aa7b4]/80">
+          <span className="text-[10px] leading-snug text-[var(--c-muted)]/80">
             {cfg?.mpesa_provider === 'daraja' ? (
               <>
                 Safaricom Daraja sandbox: sends a <b>real PIN prompt</b> to this phone for KES {cfg.daraja_sandbox_amount ?? 1} (sandbox amount). Approve within about a minute.
@@ -403,13 +400,13 @@ export function ChargeCheckout({ onLocalSimulate, onPaid, compact }: ChargeCheck
       )}
 
       {((cardOn && m === 'card') || !canPay) && (
-        <label className="flex flex-col gap-1 text-[11px] text-[#9aa7b4]">
+        <label className="flex flex-col gap-1 text-[11px] text-[var(--c-muted)]">
           Rider email (Paystack receipt)
           <input
             type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="rounded-lg border border-white/15 bg-black/30 px-3 py-2 text-sm text-white outline-none focus:border-[#35d3ff]"
+            className="field px-3 py-2.5 text-sm"
           />
           {mpesaOn && looksLikePhone(email) && (
             <span className="text-[11px] text-[#f5b301]">
@@ -458,7 +455,7 @@ export function ChargeCheckout({ onLocalSimulate, onPaid, compact }: ChargeCheck
         </div>
       )}
       {backendDown && (
-        <div className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-xs text-[#9aa7b4]">
+        <div className="rounded-xl border border-[var(--c-accent)]/15 bg-[rgb(var(--fg-rgb)/0.03)] px-3 py-2 text-xs text-[var(--c-muted)]">
           Payment service offline — use the simulated payment for the demo.
         </div>
       )}
@@ -468,7 +465,7 @@ export function ChargeCheckout({ onLocalSimulate, onPaid, compact }: ChargeCheck
           type="button"
           disabled={busy || phone.replace(/\D/g, '').length < 9}
           onClick={() => void payMpesa()}
-          className="flex items-center justify-center gap-2 rounded-xl bg-[#3ddc84] px-4 py-3 text-sm font-bold text-[#04210f] transition-opacity hover:opacity-90 disabled:opacity-50"
+          className="btn-lime flex items-center justify-center gap-2 px-4 py-3 text-sm"
         >
           {busy ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <PhoneCall size={16} aria-hidden />}
           {busy && phase.kind === 'working' ? phase.text : cfg?.mpesa_provider === 'daraja' ? `Send M-Pesa prompt · KES ${cfg.daraja_sandbox_amount ?? 1} (sandbox)` : `Send M-Pesa prompt · ${kes(selected.amount_kes)}`}
@@ -479,14 +476,14 @@ export function ChargeCheckout({ onLocalSimulate, onPaid, compact }: ChargeCheck
           type="button"
           disabled={busy}
           onClick={() => void pay()}
-          className="flex items-center justify-center gap-2 rounded-xl bg-[#35d3ff] px-4 py-3 text-sm font-bold text-[#05222b] transition-opacity hover:opacity-90 disabled:opacity-60"
+          className="btn-lime flex items-center justify-center gap-2 px-4 py-3 text-sm"
         >
           {busy ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <CreditCard size={16} aria-hidden />}
           {busy && phase.kind === 'working' ? phase.text : `Pay ${kes(selected.amount_kes)} with Paystack`}
         </button>
       )}
       {canPay && !busy && (
-        <p className="flex items-center justify-center gap-1.5 text-[10px] text-[#9aa7b4]">
+        <p className="flex items-center justify-center gap-1.5 text-[10px] text-[var(--c-muted)]">
           <Smartphone size={11} aria-hidden />{' '}
           {cardOn ? 'Card or M-Pesa · secured by Paystack (test)' : 'M-Pesa · Safaricom Daraja sandbox'}
         </p>
@@ -496,7 +493,7 @@ export function ChargeCheckout({ onLocalSimulate, onPaid, compact }: ChargeCheck
           type="button"
           disabled={busy}
           onClick={() => void simulate()}
-          className="flex items-center justify-center gap-2 rounded-xl border border-[#c79bff]/50 bg-[#c79bff]/10 px-4 py-2.5 text-xs font-semibold text-[#c79bff] hover:bg-[#c79bff]/20 disabled:opacity-60"
+          className="flex items-center justify-center gap-2 rounded-full border border-[var(--c-accent2)]/50 bg-[var(--c-accent2)]/10 px-4 py-2.5 text-xs font-semibold text-[var(--c-accent2)] transition-colors hover:bg-[var(--c-accent2)]/20 disabled:opacity-60"
         >
           {busy ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <FlaskConical size={14} aria-hidden />}
           Simulate payment (offline demo)

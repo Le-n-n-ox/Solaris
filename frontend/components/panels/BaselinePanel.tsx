@@ -23,7 +23,7 @@ const SOLAR_COLOR = '#f5b301';
 const COMMUNITY_COLOR = '#35d3ff';
 const SOLARIS_COLOR = '#3ddc84';
 const UNMANAGED_COLOR = '#ff5d5d';
-const MUTED = '#9aa7b4';
+const MUTED = 'var(--c-muted)';
 
 type MetricDef = {
   key: keyof MetricSet;
@@ -59,7 +59,7 @@ function deltaFor(s: number, b: number, unit: string, higherBetter: boolean): { 
 const VERDICT_STYLE: Record<Verdict, { color: string; border: string; background: string }> = {
   better: { color: SOLARIS_COLOR, border: 'rgba(61,220,132,0.4)', background: 'rgba(61,220,132,0.10)' },
   worse: { color: UNMANAGED_COLOR, border: 'rgba(255,93,93,0.4)', background: 'rgba(255,93,93,0.10)' },
-  tie: { color: MUTED, border: 'rgba(255,255,255,0.12)', background: 'rgba(255,255,255,0.04)' },
+  tie: { color: MUTED, border: 'rgb(var(--fg-rgb) / 0.12)', background: 'rgb(var(--fg-rgb) / 0.04)' },
 };
 
 type TipEntry = { name?: string; value?: number | string; color?: string };
@@ -68,18 +68,15 @@ type TipProps = { active?: boolean; payload?: TipEntry[]; label?: number | strin
 function ChartTip({ active, payload, label }: TipProps) {
   if (active !== true || payload === undefined || payload.length === 0) return null;
   return (
-    <div
-      className="font-body rounded-lg px-3 py-2 text-xs tabular-nums"
-      style={{ background: '#0d1219', border: '1px solid rgba(255,255,255,0.12)', color: '#eef2f6' }}
-    >
-      <div className="mb-1 text-[#9aa7b4]">{label} sim</div>
+    <div className="chart-tooltip font-body px-3 py-2 text-xs tabular-nums">
+      <div className="mb-1 text-[var(--c-muted)]">{label} sim</div>
       {payload.map((p) => (
         <div key={p.name ?? 'v'} className="flex items-center gap-2">
           <span
             className="inline-block h-2 w-2 rounded-full"
             style={{ background: p.color ?? '#ffffff' }}
           />
-          <span className="text-[#9aa7b4]">{p.name}</span>
+          <span className="text-[var(--c-muted)]">{p.name}</span>
           <span className="ml-auto pl-3">{p.value} W</span>
         </div>
       ))}
@@ -92,20 +89,20 @@ function DayChart({ title, accent, data }: { title: string; accent: string; data
     <div className="min-w-0">
       <div className="mb-1 flex items-center gap-2">
         <span className="inline-block h-2 w-2 rounded-full" style={{ background: accent }} />
-        <h3 className="font-display text-sm font-semibold text-[#eef2f6]">{title}</h3>
-        <span className="font-body rounded border border-[rgba(255,255,255,0.12)] px-1 py-px text-[10px] tracking-wider text-[#9aa7b4] uppercase">
+        <h3 className="font-display text-sm font-semibold text-[var(--c-text)]">{title}</h3>
+        <span className="font-body rounded border border-[rgb(var(--fg-rgb) / 0.12)] px-1 py-px text-[10px] tracking-wider text-[var(--c-muted)] uppercase">
           sim
         </span>
       </div>
       <div className="h-44 w-full">
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: -12 }}>
-            <CartesianGrid stroke="rgba(255,255,255,0.08)" vertical={false} />
+            <CartesianGrid stroke="var(--chart-grid)" vertical={false} />
             <XAxis
               dataKey="t"
               interval={3}
               tick={{ fill: MUTED, fontSize: 10 }}
-              axisLine={{ stroke: 'rgba(255,255,255,0.08)' }}
+              axisLine={{ stroke: 'var(--chart-grid)' }}
               tickLine={false}
             />
             <YAxis
@@ -114,7 +111,7 @@ function DayChart({ title, accent, data }: { title: string; accent: string; data
               tickLine={false}
               tickFormatter={(v: number) => `${v >= 1000 ? `${v / 1000}k` : v}`}
             />
-            <Tooltip content={<ChartTip />} />
+            <Tooltip content={<ChartTip />} cursor={{ stroke: 'rgb(var(--fg-rgb) / 0.32)', strokeDasharray: '4 4' }} />
             <Area
               type="monotone"
               dataKey="solar"
@@ -124,6 +121,7 @@ function DayChart({ title, accent, data }: { title: string; accent: string; data
               fillOpacity={0.22}
               strokeWidth={1.5}
               dot={false}
+              activeDot={{ r: 4, strokeWidth: 0 }}
               isAnimationActive={false}
             />
             <Line
@@ -133,6 +131,7 @@ function DayChart({ title, accent, data }: { title: string; accent: string; data
               stroke={COMMUNITY_COLOR}
               strokeWidth={1.5}
               dot={false}
+              activeDot={{ r: 3, strokeWidth: 0 }}
               isAnimationActive={false}
             />
             <Line
@@ -142,12 +141,13 @@ function DayChart({ title, accent, data }: { title: string; accent: string; data
               stroke={accent}
               strokeWidth={2}
               dot={false}
+              activeDot={{ r: 4, strokeWidth: 0 }}
               isAnimationActive={false}
             />
           </ComposedChart>
         </ResponsiveContainer>
       </div>
-      <div className="font-body mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-[#9aa7b4]">
+      <div className="font-body mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-[var(--c-muted)]">
         <span><span style={{ color: SOLAR_COLOR }}>▮</span> Solar</span>
         <span><span style={{ color: COMMUNITY_COLOR }}>─</span> Community</span>
         <span><span style={{ color: accent }}>─</span> Load + EV</span>
@@ -164,23 +164,18 @@ export function BaselinePanel() {
 
   return (
     <section
-      className="rounded-2xl p-4 sm:p-5"
-      style={{
-        background: 'rgba(13,18,25,0.62)',
-        border: '1px solid rgba(255,255,255,0.08)',
-        backdropFilter: 'blur(12px)',
-      }}
+      className="panel-surface rounded-2xl p-4 sm:p-5"
     >
       <div className="mb-3 flex items-center gap-2">
         <Scale size={18} color={SOLARIS_COLOR} aria-hidden />
-        <h2 className="font-display text-base font-semibold text-[#eef2f6]">Baseline vs Solaris</h2>
-        <span className="font-body rounded border border-[rgba(255,255,255,0.12)] px-1.5 py-0.5 text-[10px] tracking-wider text-[#9aa7b4] uppercase">
+        <h2 className="font-display text-base font-semibold text-[var(--c-text)]">Baseline vs Solaris</h2>
+        <span className="font-body rounded border border-[rgb(var(--fg-rgb) / 0.12)] px-1.5 py-0.5 text-[10px] tracking-wider text-[var(--c-muted)] uppercase">
           sim
         </span>
       </div>
 
       <div className="mb-4 flex flex-wrap items-center gap-x-5 gap-y-3">
-        <label className="font-body flex min-w-[220px] flex-1 items-center gap-3 text-sm text-[#eef2f6]">
+        <label className="font-body flex min-w-[220px] flex-1 items-center gap-3 text-sm text-[var(--c-text)]">
           <span className="whitespace-nowrap">
             E-bodas <span className="font-semibold tabular-nums" style={{ color: SOLARIS_COLOR }}>{bikes}</span>
           </span>
@@ -195,7 +190,7 @@ export function BaselinePanel() {
             className="w-full"
             style={{ accentColor: SOLARIS_COLOR }}
           />
-          <span className="font-body text-xs whitespace-nowrap text-[#9aa7b4] tabular-nums">1–10</span>
+          <span className="font-body text-xs whitespace-nowrap text-[var(--c-muted)] tabular-nums">1–10</span>
         </label>
         <button
           type="button"
@@ -203,9 +198,9 @@ export function BaselinePanel() {
           aria-pressed={cloudy}
           className="font-body rounded-full px-3 py-1 text-xs font-semibold transition-colors"
           style={{
-            background: cloudy ? 'rgba(53,211,255,0.15)' : 'rgba(255,255,255,0.05)',
+            background: cloudy ? 'rgba(53,211,255,0.15)' : 'rgb(var(--fg-rgb) / 0.05)',
             color: cloudy ? COMMUNITY_COLOR : MUTED,
-            border: `1px solid ${cloudy ? 'rgba(53,211,255,0.4)' : 'rgba(255,255,255,0.12)'}`,
+            border: `1px solid ${cloudy ? 'rgba(53,211,255,0.4)' : 'rgb(var(--fg-rgb) / 0.12)'}`,
             cursor: 'pointer',
           }}
         >
@@ -217,19 +212,19 @@ export function BaselinePanel() {
         <DayChart title="Unmanaged" accent={UNMANAGED_COLOR} data={result.unmanagedDay} />
         <DayChart title="Solaris" accent={SOLARIS_COLOR} data={result.managedDay} />
       </div>
-      <p className="font-body mt-1 text-[11px] text-[#9aa7b4]">
+      <p className="font-body mt-1 text-[11px] text-[var(--c-muted)]">
         Doc Figure 1 come to life (sim): unmanaged bikes charge on evening arrival and deepen the peak;
         Solaris moves flexible charging into the midday surplus. Lines show requested demand.
       </p>
 
-      <div className="mt-4 overflow-x-auto">
-        <table className="font-body w-full min-w-[480px] text-sm tabular-nums">
+      <div className="mt-4 overflow-x-auto rounded-xl border border-[rgb(var(--fg-rgb)/0.1)]">
+        <table className="font-body w-full min-w-[520px] text-sm tabular-nums">
           <thead>
-            <tr className="text-left text-xs text-[#9aa7b4]">
-              <th className="pb-2 pr-3 font-normal">Metric (sim)</th>
-              <th className="pb-2 pr-3 text-right font-semibold" style={{ color: SOLARIS_COLOR }}>Solaris</th>
-              <th className="pb-2 pr-3 text-right font-normal">Baseline</th>
-              <th className="pb-2 text-right font-normal">Δ vs unmanaged</th>
+            <tr className="border-b border-[rgb(var(--fg-rgb)/0.1)] bg-[rgb(var(--fg-rgb)/0.035)] text-left text-xs text-[var(--c-muted)]">
+              <th scope="col" className="sticky left-0 bg-[#101720] px-3 py-2.5 font-normal">Metric (sim)</th>
+              <th scope="col" className="px-3 py-2.5 text-right font-semibold" style={{ color: SOLARIS_COLOR }}>Solaris</th>
+              <th scope="col" className="px-3 py-2.5 text-right font-normal">Baseline</th>
+              <th scope="col" className="px-3 py-2.5 text-right font-normal">Δ vs unmanaged</th>
             </tr>
           </thead>
           <tbody>
@@ -239,15 +234,15 @@ export function BaselinePanel() {
               const d = deltaFor(s, b, m.unit, m.higherBetter);
               const st = VERDICT_STYLE[d.verdict];
               return (
-                <tr key={m.key} className="border-t border-[rgba(255,255,255,0.06)]">
-                  <td className="py-2 pr-3 text-[#eef2f6]">{m.label}</td>
-                  <td className="py-2 pr-3 text-right font-semibold" style={{ color: st.color }}>
+                <tr key={m.key} className="group border-t border-[rgb(var(--fg-rgb)/0.06)] transition-colors hover:bg-[rgb(var(--fg-rgb)/0.035)]">
+                  <th scope="row" className="sticky left-0 bg-[#0c121a] px-3 py-2.5 text-left font-medium text-[var(--c-text)] group-hover:bg-[#121a24]">{m.label}</th>
+                  <td className="px-3 py-2.5 text-right font-semibold" style={{ color: st.color }}>
                     {s.toFixed(m.decimals)} {m.unit}
                   </td>
-                  <td className="py-2 pr-3 text-right text-[#9aa7b4]">
+                  <td className="px-3 py-2.5 text-right text-[var(--c-muted)]">
                     {b.toFixed(m.decimals)} {m.unit}
                   </td>
-                  <td className="py-2 text-right">
+                  <td className="px-3 py-2.5 text-right">
                     <span
                       key={`${m.key}-${d.text}-${bikes}-${cloudy}`}
                       className="delta-pop font-body inline-block rounded-full px-2 py-0.5 text-xs font-semibold"
@@ -264,8 +259,8 @@ export function BaselinePanel() {
       </div>
 
       <div
-        className="font-body mt-4 rounded-xl p-3 text-xs leading-relaxed text-[#9aa7b4]"
-        style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)' }}
+        className="font-body mt-4 rounded-xl p-3 text-xs leading-relaxed text-[var(--c-muted)]"
+        style={{ background: 'rgb(var(--fg-rgb) / 0.03)', border: '1px solid rgb(var(--fg-rgb) / 0.08)' }}
       >
         <div className="mb-1 font-semibold tracking-wider uppercase">Assumptions (sim)</div>
         <ul className="list-disc space-y-0.5 pl-5">

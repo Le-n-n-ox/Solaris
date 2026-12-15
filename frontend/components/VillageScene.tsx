@@ -35,7 +35,6 @@ import {
   AdaptiveDpr,
   CameraControls,
   ContactShadows,
-  Html,
   Instance,
   Instances,
   PerformanceMonitor,
@@ -622,54 +621,64 @@ const TAG_SPOTS: Array<{ position: [number, number, number]; text: string }> = [
   { position: S('ev', [0, 3, 8]), text: 'E-Boda Charger' },
 ];
 
+type TagEls = { current: Array<HTMLDivElement | null> };
+
 /**
- * DOM label with occlusion + camera-distance fade. Opacity is written imperatively
- * in `useFrame` (no React state), so labels never stutter on sim updates.
+ * Labels are plain DOM nodes in a sibling overlay (not drei <Html>, which mounts a
+ * separate React root per label and throws removeChild errors when the page unmounts).
+ * Screen position + distance fade are written imperatively each frame (no React state).
  */
-function Tag({ position, text }: { position: [number, number, number]; text: string }) {
-  const div = useRef<HTMLDivElement | null>(null);
-  const anchor = useMemo(() => new THREE.Vector3(position[0], position[1], position[2]), [position]);
-  useFrame(({ camera }) => {
-    const el = div.current;
-    if (el === null) return;
-    const d = camera.position.distanceTo(anchor);
-    const o = d > 55 ? 0 : d > 38 ? 1 - (d - 38) / 17 : 1;
-    el.style.opacity = o.toFixed(2);
+const Tags = memo(function Tags({ els }: { els: TagEls }) {
+  const anchors = useMemo(() => TAG_SPOTS.map((t) => new THREE.Vector3(...t.position)), []);
+  const v = useMemo(() => new THREE.Vector3(), []);
+  useFrame(({ camera, size }) => {
+    for (let i = 0; i < anchors.length; i++) {
+      const el = els.current[i];
+      if (el == null) continue;
+      const d = camera.position.distanceTo(anchors[i]);
+      v.copy(anchors[i]).project(camera);
+      const behind = v.z > 1;
+      const o = behind ? 0 : d > 55 ? 0 : d > 38 ? 1 - (d - 38) / 17 : 1;
+      el.style.opacity = o.toFixed(2);
+      el.style.transform = `translate(-50%, -50%) translate(${((v.x * 0.5 + 0.5) * size.width).toFixed(1)}px, ${((-v.y * 0.5 + 0.5) * size.height).toFixed(1)}px)`;
+    }
   });
+  return null;
+});
+
+function TagOverlay({ els }: { els: TagEls }) {
   return (
-    <Html position={position} center occlude zIndexRange={TAG_ZINDEX} style={{ pointerEvents: 'none' }}>
-      <div
-        ref={div}
-        className="scene-tag"
-        style={{
-          background: 'rgba(10,14,20,0.78)',
-          color: '#f4f6f8',
-          padding: '3px 10px 3px 8px',
-          borderRadius: 4,
-          borderLeft: '3px solid #f5b301',
-          boxShadow: '0 2px 8px rgba(0,0,0,0.35)',
-          fontSize: 11.5,
-          fontWeight: 600,
-          letterSpacing: 0.2,
-          whiteSpace: 'nowrap',
-          pointerEvents: 'none',
-        }}
-      >
-        {text}
-      </div>
-    </Html>
+    <div aria-hidden style={{ position: 'absolute', inset: 0, overflow: 'hidden', pointerEvents: 'none', zIndex: TAG_ZINDEX[0] }}>
+      {TAG_SPOTS.map((t, i) => (
+        <div
+          key={t.text}
+          ref={(el) => {
+            els.current[i] = el;
+          }}
+          className="scene-tag"
+          style={{
+            position: 'absolute',
+            left: 0,
+            top: 0,
+            opacity: 0,
+            background: 'rgba(10,14,20,0.78)',
+            color: '#f4f6f8',
+            padding: '3px 10px 3px 8px',
+            borderRadius: 4,
+            borderLeft: '3px solid #f5b301',
+            boxShadow: '0 2px 8px rgba(0,0,0,0.35)',
+            fontSize: 11.5,
+            fontWeight: 600,
+            letterSpacing: 0.2,
+            whiteSpace: 'nowrap',
+          }}
+        >
+          {t.text}
+        </div>
+      ))}
+    </div>
   );
 }
-
-const Tags = memo(function Tags() {
-  return (
-    <>
-      {TAG_SPOTS.map((t) => (
-        <Tag key={t.text} position={t.position} text={t.text} />
-      ))}
-    </>
-  );
-});
 
 /* Hoisted geometry args for Dynamics (r3f rebuilds geometry when `args` identity changes). */
 const HEMI_ARGS: [number, number, number] = [0xdcecff, 0x5d6b3e, 0.4];
@@ -1562,6 +1571,17 @@ const FpsProbe = memo(function FpsProbe() {
 
 function VillageSceneInner({ autoRotate, camGoal, onFocus }: VillageSceneProps) {
   const [degraded, setDegraded] = useState(false);
+  const tagEls = useRef<Array<HTMLDivElement | null>>([]);
+  /* Stop rendering entirely while the scene is scrolled out of view (frees the GPU for the page). */
+  const wrap = useRef<HTMLDivElement | null>(null);
+  const [visible, setVisible] = useState(true);
+  useEffect(() => {
+    const el = wrap.current;
+    if (el === null) return;
+    const io = new IntersectionObserver(([e]) => setVisible(e.isIntersecting), { threshold: 0 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
   const mountT = useRef(0);
   if (mountT.current === 0) mountT.current = performance.now();
   /* Distinguish click-to-deselect from orbit drags: only a near-stationary
@@ -1594,7 +1614,7 @@ function VillageSceneInner({ autoRotate, camGoal, onFocus }: VillageSceneProps) 
     [],
   );
   return (
-    <div style={{ position: 'relative', width: '100%', height: '100%' }} onPointerDown={handlePointerDown}>
+    <div ref={wrap} style={{ position: 'relative', width: '100%', height: '100%' }} onPointerDown={handlePointerDown}>
       {showFps && (
         <div
           id="solaris-fps"
@@ -1615,7 +1635,9 @@ function VillageSceneInner({ autoRotate, camGoal, onFocus }: VillageSceneProps) 
           -- fps
         </div>
       )}
+      <TagOverlay els={tagEls} />
       <Canvas
+        frameloop={visible ? 'always' : 'never'}
         shadows
         dpr={DPR_RANGE}
         camera={CAMERA_PROPS}
@@ -1627,7 +1649,7 @@ function VillageSceneInner({ autoRotate, camGoal, onFocus }: VillageSceneProps) 
           <Savanna terrainH={terrainH} paths={PATHS} treeSpots={TREE_SPOTS} sky={smoothSky} />
           <Signs />
           <HubLed />
-          <Tags />
+          <Tags els={tagEls} />
           <Dynamics />
           <Flows />
           <Starfield />
