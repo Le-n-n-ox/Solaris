@@ -3,6 +3,7 @@
 /** Painted signboards (crisp canvas-text textures) and a Kenyan flag for the village. */
 import { memo, useEffect, useMemo } from 'react';
 import * as THREE from 'three';
+import { OFF } from './layout';
 
 type Line = { text: string; size: number; color: string; weight?: number };
 
@@ -142,10 +143,13 @@ export const Signs = memo(function Signs() {
   return (
     <group>
       {/* Shop row signboard band above the awnings (three businesses, one building). */}
+      <group position={OFF.shops}>
       <Board tex={tex.mpesa} w={1.5} h={0.75} position={[6.5, 2.4, 7.3]} />
       <Board tex={tex.mama} w={1.5} h={0.75} position={[8, 2.4, 7.3]} />
       <Board tex={tex.elec} w={1.5} h={0.75} position={[9.5, 2.4, 7.3]} />
+      </group>
 
+      <group position={OFF.clinic}>
       {/* Clinic signboard on two posts, angled toward the road. */}
       <group position={[8.9, 0, -3.25]} rotation={[0, 0.7, 0]}>
         {[-0.75, 0.75].map((x) => (
@@ -169,8 +173,11 @@ export const Signs = memo(function Signs() {
         </mesh>
       </group>
 
+      </group>
       {/* E-boda canopy fascia sign (front edge of the shade roof). */}
-      <Board tex={tex.ebodaSign} w={4.4} h={0.56} position={[0.9, 2.36, 9.52]} />
+      <group position={OFF.ev}>
+        <Board tex={tex.ebodaSign} w={4.4} h={0.56} position={[0.9, 2.36, 9.52]} />
+      </group>
     </group>
   );
 });

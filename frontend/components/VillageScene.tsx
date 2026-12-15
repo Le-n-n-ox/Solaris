@@ -47,6 +47,7 @@ import { sceneLive, type FocusKey } from '../lib/useSolaris';
 import type { SimSnapshot } from './scene/types';
 import { Savanna } from './scene/Savanna';
 import { Signs } from './scene/Signs';
+import { OFF, S } from './scene/layout';
 
 export type CamGoal = {
   pos: [number, number, number];
@@ -83,7 +84,7 @@ const MOONLIGHT = new THREE.Color(0x8fa8ff);
 
 /* ---- Stable module-level constants (never re-created per render). ---- */
 const DEG = Math.PI / 180;
-const CAM_HOME_POS: [number, number, number] = [20, 15, 24];
+const CAM_HOME_POS: [number, number, number] = [27, 20, 32];
 const CAM_HOME_TGT: [number, number, number] = [1, 1, 1];
 const MIN_POLAR = 20 * DEG;
 const MAX_POLAR = 80 * DEG;
@@ -122,17 +123,17 @@ function groundNoise(x: number, z: number): number {
 /** Terrain surface height. Flat (≈0) under the village, rolling outside, skirt falling past r=32. */
 export function terrainH(x: number, z: number): number {
   const r = Math.hypot(x, z);
-  const y = groundNoise(x, z) * smoothstep(11, 19, r);
+  const y = groundNoise(x, z) * smoothstep(16, 24, r);
   return r > 32 ? y - (r - 32) * 1.2 : y;
 }
 
 /* Dirt paths from the hub (painted into vertex colors): hub→charger, hub→homes, hub→clinic, solar→hub, battery→hub. */
 const PATHS: Array<[[number, number], [number, number]]> = [
-  [[0, 0], [0, 8]],
-  [[0, 0], [8.4, 0.5]],
-  [[0, 0], [8, -5]],
-  [[-8, -4], [0, 0]],
-  [[-8, 4], [0, 0]],
+  [[0, 0], [0.4, 11.7]],
+  [[0, 0], [12.2, 0.5]],
+  [[0, 0], [11.6, -7.7]],
+  [[-11.6, -5.8], [0, 0]],
+  [[-11.6, 5.8], [0, 0]],
 ];
 
 function distToSeg(px: number, pz: number, ax: number, az: number, bx: number, bz: number): number {
@@ -167,7 +168,7 @@ const Terrain = memo(function Terrain() {
         const d = distToSeg(x, z, ax, az, bx, bz);
         if (d < 1.4) pathK = Math.max(pathK, 1 - d / 1.4);
       }
-      const murramK = Math.max((1 - smoothstep(8, 15, r)) * 0.75, pathK * 0.9);
+      const murramK = Math.max((1 - smoothstep(11, 19, r)) * 0.75, pathK * 0.9);
       c.lerp(MURRAM_COL, murramK);
       c.lerp(DRY_COL, smoothstep(0.55, 0.85, patch) * 0.55 * (1 - murramK));
       const shade = 1 - smoothstep(30, 48, r) * 0.45;
@@ -334,6 +335,7 @@ const StaticWorld = memo(function StaticWorld({ onFocus }: { onFocus: (key: Focu
       {/* Static capture: nothing on the ground moves, so render once. */}
       <ContactShadows position={[0, 0.02, 0]} opacity={0.45} scale={60} blur={2} far={8} frames={1} />
 
+      <group position={OFF.solar}>
       {/* Solar array: 6 tilted panels near (-8, 1.2, -4), instanced. */}
       <Instances limit={PANEL_SPOTS.length} castShadow receiveShadow frustumCulled={false}>
         <boxGeometry args={[2, 0.1, 1.4]} />
@@ -379,13 +381,14 @@ const StaticWorld = memo(function StaticWorld({ onFocus }: { onFocus: (key: Focu
           </mesh>
         )),
       )}
-
+      </group>
+      <group position={OFF.battery}>
       {/* Battery hut shell (the glowing charge bar lives in Dynamics). */}
       <mesh position={[-8, 1.1, 4]} castShadow receiveShadow>
         <boxGeometry args={[1.8, 2.2, 1.4]} />
         <meshStandardMaterial color={0x90a4ae} transparent opacity={0.25} roughness={0.4} />
       </mesh>
-
+      </group>
       {/* ESP32 hub box (the blinking LED lives in HubLed). */}
       <mesh position={[0, 0.3, 0]} castShadow receiveShadow>
         <boxGeometry args={[1.2, 0.6, 1.2]} />
@@ -401,6 +404,7 @@ const StaticWorld = memo(function StaticWorld({ onFocus }: { onFocus: (key: Focu
         <meshStandardMaterial color={0xff5d5d} emissive={0xff5d5d} emissiveIntensity={1.6} toneMapped={false} />
       </mesh>
 
+      <group position={OFF.clinic}>
       {/* Clinic shell + roof cross (window glow lives in Dynamics). */}
       <mesh position={[8, 1.25, -6]} castShadow receiveShadow>
         <boxGeometry args={[3, 2.5, 3]} />
@@ -448,7 +452,8 @@ const StaticWorld = memo(function StaticWorld({ onFocus }: { onFocus: (key: Focu
         <cylinderGeometry args={[0.72, 0.72, 0.08, 12]} />
         <meshStandardMaterial color={0x0288d1} roughness={0.5} />
       </mesh>
-
+      </group>
+      <group position={OFF.homes}>
       {/* Homes shells + roofs + doors (varied colors). */}
       {HOME_XS.map((x, i) => (
         <group key={x}>
@@ -466,7 +471,8 @@ const StaticWorld = memo(function StaticWorld({ onFocus }: { onFocus: (key: Focu
           </mesh>
         </group>
       ))}
-
+      </group>
+      <group position={OFF.shops}>
       {/* Shops body + painted sign, awnings, crates. */}
       <mesh position={[8, 1, 6]} castShadow receiveShadow>
         <boxGeometry args={[4.5, 2, 2.5]} />
@@ -495,7 +501,8 @@ const StaticWorld = memo(function StaticWorld({ onFocus }: { onFocus: (key: Focu
           <meshStandardMaterial color={0x8d6e4a} roughness={0.9} />
         </mesh>
       ))}
-
+      </group>
+      <group position={OFF.ev}>
       {/* Charger post (screen + boda live in Dynamics). */}
       <mesh position={[0, 1, 8]} castShadow receiveShadow>
         <boxGeometry args={[0.5, 2, 0.5]} />
@@ -514,33 +521,33 @@ const StaticWorld = memo(function StaticWorld({ onFocus }: { onFocus: (key: Focu
         <boxGeometry args={[4.4, 0.12, 2.6]} />
         <meshStandardMaterial color={0xdfe4e8} roughness={0.5} metalness={0.3} />
       </mesh>
-
+      </group>
       {/* Invisible click proxies: generous hit boxes so judges can't miss thin
           parts (panel gaps, charger post). Sole click handlers — the visible
           meshes carry none, so each click focuses exactly once. */}
-      <mesh position={[-7.8, 1.2, -4.1]} visible={false} {...solarH}>
+      <mesh position={S('solar', [-7.8, 1.2, -4.1])} visible={false} {...solarH}>
         <boxGeometry args={[7.5, 2.2, 4.5]} />
         <meshBasicMaterial />
       </mesh>
-      <mesh position={[-8, 1.1, 4]} visible={false} {...battH}>
+      <mesh position={S('battery', [-8, 1.1, 4])} visible={false} {...battH}>
         <boxGeometry args={[2.2, 2.6, 1.8]} />
         <meshBasicMaterial />
       </mesh>
-      <mesh position={[8, 1.3, -5.2]} visible={false} {...cliH}>
+      <mesh position={S('clinic', [8, 1.3, -5.2])} visible={false} {...cliH}>
         <boxGeometry args={[4.4, 2.9, 5.2]} />
         <meshBasicMaterial />
       </mesh>
       {HOME_XS.map((x) => (
-        <mesh key={`hit-${x}`} position={[x, 1.1, 0]} visible={false} {...homeH}>
+        <mesh key={`hit-${x}`} position={S('homes', [x, 1.1, 0])} visible={false} {...homeH}>
           <boxGeometry args={[2.2, 2.6, 2.2]} />
           <meshBasicMaterial />
         </mesh>
       ))}
-      <mesh position={[8, 1, 6]} visible={false} {...shopH}>
+      <mesh position={S('shops', [8, 1, 6])} visible={false} {...shopH}>
         <boxGeometry args={[4.9, 2.4, 2.9]} />
         <meshBasicMaterial />
       </mesh>
-      <mesh position={[0.9, 1, 8.15]} visible={false} {...evH}>
+      <mesh position={S('ev', [0.9, 1, 8.15])} visible={false} {...evH}>
         <boxGeometry args={[2.8, 2.4, 1.6]} />
         <meshBasicMaterial />
       </mesh>
@@ -627,13 +634,13 @@ const HubLed = memo(function HubLed() {
 });
 
 const TAG_SPOTS: Array<{ position: [number, number, number]; text: string }> = [
-  { position: [-8, 3.3, -4.2], text: 'Solar / Jua' },
-  { position: [-8, 3.4, 4], text: 'Battery / Betri' },
+  { position: S('solar', [-8, 3.3, -4.2]), text: 'Solar / Jua' },
+  { position: S('battery', [-8, 3.4, 4]), text: 'Battery / Betri' },
   { position: [0, 1.8, 0], text: 'ESP32 + AI' },
-  { position: [8, 4, -6], text: 'Clinic / Kliniki' },
-  { position: [8.4, 3.2, 0], text: 'Homes / Nyumba' },
-  { position: [8, 3.4, 6], text: 'Shops / Maduka' },
-  { position: [0, 3, 8], text: 'E-Boda Charger' },
+  { position: S('clinic', [8, 4, -6]), text: 'Clinic / Kliniki' },
+  { position: S('homes', [8.4, 3.2, 0]), text: 'Homes / Nyumba' },
+  { position: S('shops', [8, 3.4, 6]), text: 'Shops / Maduka' },
+  { position: S('ev', [0, 3, 8]), text: 'E-Boda Charger' },
 ];
 
 /**
@@ -695,7 +702,7 @@ const BATT_BAR_ARGS: [number, number, number] = [1.5, 1, 1.1];
 const EV_SCREEN_ARGS: [number, number, number] = [0.4, 0.5, 0.05];
 const BODA_BODY_ARGS: [number, number, number] = [1.6, 0.4, 0.35];
 const BODA_WHEEL_ARGS: [number, number, number, number] = [0.32, 0.09, 8, 16];
-const SPIKE_POS: [number, number, number] = [8, 3, 6];
+const SPIKE_POS: [number, number, number] = S('shops', [8, 3, 6]);
 const BODA_WHEEL_XS = [-0.65, 0.65];
 
 /**
@@ -1026,11 +1033,11 @@ const Dynamics = memo(function Dynamics() {
       </mesh>
       <pointLight ref={spike} position={SPIKE_POS} color={0xff7043} intensity={0} distance={12} visible={false} />
 
-      <mesh name="Clinic_Shield" ref={pulseMesh} position={[8, 0.07, -6]} rotation={[-Math.PI / 2, 0, 0]} visible={false}>
+      <group position={OFF.clinic}><mesh name="Clinic_Shield" ref={pulseMesh} position={[8, 0.07, -6]} rotation={[-Math.PI / 2, 0, 0]} visible={false}>
         <ringGeometry args={[2.3, 2.6, 48]} />
         <meshBasicMaterial ref={pulseMat} color={0x35d3ff} transparent opacity={0} toneMapped={false} depthWrite={false} />
-      </mesh>
-      <mesh name="Clinic_Window" position={[8, 1.4, -4.48]}>
+      </mesh></group>
+      <group position={OFF.clinic}><mesh name="Clinic_Window" position={[8, 1.4, -4.48]}>
         <boxGeometry args={CLINIC_WIN_ARGS} />
         <meshStandardMaterial
           ref={cliMat}
@@ -1039,9 +1046,9 @@ const Dynamics = memo(function Dynamics() {
           emissiveIntensity={1}
           toneMapped={false}
         />
-      </mesh>
+      </mesh></group>
       {HOME_XS.map((x, i) => (
-        <mesh key={x} name={`Home_Window_${i}`} position={[x + 0.3, 0.8, 0.86]}>
+        <group key={x} position={OFF.homes}><mesh name={`Home_Window_${i}`} position={[x + 0.3, 0.8, 0.86]}>
           <boxGeometry args={HOME_WIN_ARGS} />
           <meshStandardMaterial
             ref={(m) => {
@@ -1052,9 +1059,9 @@ const Dynamics = memo(function Dynamics() {
             emissiveIntensity={1}
             toneMapped={false}
           />
-        </mesh>
+        </mesh></group>
       ))}
-      <mesh name="Shop_Window" position={[8, 1.1, 7.27]}>
+      <group position={OFF.shops}><mesh name="Shop_Window" position={[8, 1.1, 7.27]}>
         <boxGeometry args={SHOP_WIN_ARGS} />
         <meshStandardMaterial
           ref={shopMat}
@@ -1063,9 +1070,9 @@ const Dynamics = memo(function Dynamics() {
           emissiveIntensity={1}
           toneMapped={false}
         />
-      </mesh>
+      </mesh></group>
 
-      <mesh name="Battery_Level" ref={barMesh} position={[-8, 1, 4]}>
+      <group position={OFF.battery}><mesh name="Battery_Level" ref={barMesh} position={[-8, 1, 4]}>
         <boxGeometry args={BATT_BAR_ARGS} />
         <meshStandardMaterial
           ref={barMat}
@@ -1074,9 +1081,9 @@ const Dynamics = memo(function Dynamics() {
           emissiveIntensity={0.6}
           toneMapped={false}
         />
-      </mesh>
+      </mesh></group>
 
-      <mesh name="EV_Screen" position={[0, 1.5, 8.27]}>
+      <group position={OFF.ev}><mesh name="EV_Screen" position={[0, 1.5, 8.27]}>
         <boxGeometry args={EV_SCREEN_ARGS} />
         <meshStandardMaterial
           ref={evMat}
@@ -1085,8 +1092,8 @@ const Dynamics = memo(function Dynamics() {
           emissiveIntensity={0}
           toneMapped={false}
         />
-      </mesh>
-      <mesh name="EV_Progress" ref={evBar} position={[-0.17, 1.32, 8.285]} visible={false}>
+      </mesh></group>
+      <group position={OFF.ev}><mesh name="EV_Progress" ref={evBar} position={[-0.17, 1.32, 8.285]} visible={false}>
         <boxGeometry args={[1, 1, 1]} />
         <meshStandardMaterial
           ref={evBarMat}
@@ -1095,27 +1102,27 @@ const Dynamics = memo(function Dynamics() {
           emissiveIntensity={1.2}
           toneMapped={false}
         />
-      </mesh>
+      </mesh></group>
       <primitive object={cable.line} />
-      <group ref={boda} position={[BODA_STAGE[0], 0, BODA_STAGE[1]]} visible={false}>
+      <group position={OFF.ev}><group ref={boda} position={[BODA_STAGE[0], 0, BODA_STAGE[1]]} visible={false}>
         <GlbBoundary>
           <Suspense fallback={<BodaProcedural />}>
             <BodaGLB />
           </Suspense>
         </GlbBoundary>
-      </group>
+      </group></group>
     </>
   );
 });
 
 type FlowVia = readonly [number, number, number];
 const FLOW_DEFS = [
-  { a: [-8, 1.3, -4] as const, b: [0, 0.6, 0] as const, via: [-3, 4, -4] as const, color: 0xffd54f, key: 'solarW' as const },
-  { a: [-8, 1.2, 4] as const, b: [0, 0.6, 0] as const, color: 0x66bb6a, key: 'battNet' as const },
-  { a: [0, 0.6, 0] as const, b: [8, 1, -4.4] as const, via: [4, 4, -2] as const, color: 0xff5252, key: 'clinic' as const },
-  { a: [0, 0.6, 0] as const, b: [8.4, 0.8, 0.9] as const, via: [3, 4, 5] as const, color: 0xffffff, key: 'homes' as const },
-  { a: [0, 0.6, 0] as const, b: [8, 1, 7.2] as const, via: [0, 4, 3] as const, color: 0x42a5f5, key: 'shops' as const },
-  { a: [0, 0.6, 0] as const, b: [0, 1.2, 8.3] as const, via: [0, 4, 3] as const, color: 0x00e5ff, key: 'ev' as const },
+  { a: S('solar', [-8, 1.3, -4]), b: [0, 0.6, 0] as const, via: S('solar', [-3, 4, -4], 0.5), color: 0xffd54f, key: 'solarW' as const },
+  { a: S('battery', [-8, 1.2, 4]), b: [0, 0.6, 0] as const, color: 0x66bb6a, key: 'battNet' as const },
+  { a: [0, 0.6, 0] as const, b: S('clinic', [8, 1, -4.4]), via: S('clinic', [4, 4, -2], 0.5), color: 0xff5252, key: 'clinic' as const },
+  { a: [0, 0.6, 0] as const, b: S('homes', [8.4, 0.8, 0.9]), via: S('homes', [3, 4, 5], 0.5), color: 0xffffff, key: 'homes' as const },
+  { a: [0, 0.6, 0] as const, b: S('shops', [8, 1, 7.2]), via: S('shops', [0, 4, 3], 0.5), color: 0x42a5f5, key: 'shops' as const },
+  { a: [0, 0.6, 0] as const, b: S('ev', [0, 1.2, 8.3]), via: S('ev', [0, 4, 3], 0.5), color: 0x00e5ff, key: 'ev' as const },
 ] satisfies Array<{ a: FlowVia; b: FlowVia; via?: FlowVia; color: number; key: keyof typeof smoothScene }>;
 const DOTS_PER_FLOW = 8;
 const FLOW_COUNT = FLOW_DEFS.length;
