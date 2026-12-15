@@ -57,6 +57,12 @@ export function DashboardFrame({ children }: { children: ReactNode }) {
   const [presentation, setPresentation] = useState(false);
   const [showPay, setShowPay] = useState(false);
   const sRef = useRef(s);
+  const headerRef = useRef<HTMLElement | null>(null);
+  /* Auto-hiding dock (mouse/trackpad screens): controls slide up when the pointer nears the bottom. */
+  const [canHover, setCanHover] = useState(false);
+  const [dockOpen, setDockOpen] = useState(true);
+  const overDock = useRef(false);
+  const dockTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const uiRef = useRef({ showAsk, presentation, showPay });
   sRef.current = s;
   uiRef.current = { showAsk, presentation, showPay };
@@ -121,12 +127,59 @@ export function DashboardFrame({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [router]);
 
+  // Publish the header height as --hdr-h so full-bleed pages (the 3D overview) sit right under it.
+  useEffect(() => {
+    const root = document.documentElement;
+    const el = headerRef.current;
+    if (el === null || presentation || s.chromeHidden) {
+      root.style.setProperty('--hdr-h', '0px');
+      return;
+    }
+    const ro = new ResizeObserver(() => root.style.setProperty('--hdr-h', `${Math.round(el.getBoundingClientRect().height)}px`));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [presentation, s.chromeHidden]);
+
+  useEffect(() => {
+    const mq = window.matchMedia('(hover: hover) and (pointer: fine)');
+    const apply = (): void => {
+      setCanHover(mq.matches);
+      if (!mq.matches) setDockOpen(true);
+    };
+    apply();
+    mq.addEventListener('change', apply);
+    return () => mq.removeEventListener('change', apply);
+  }, []);
+
+  useEffect(() => {
+    if (!canHover) return;
+    setDockOpen(false);
+    const onMove = (e: MouseEvent): void => {
+      const near = e.clientY > window.innerHeight - 140;
+      if (near || overDock.current) {
+        if (dockTimer.current !== null) clearTimeout(dockTimer.current);
+        dockTimer.current = null;
+        setDockOpen(true);
+      } else if (dockTimer.current === null) {
+        dockTimer.current = setTimeout(() => {
+          dockTimer.current = null;
+          if (!overDock.current) setDockOpen(false);
+        }, 700);
+      }
+    };
+    window.addEventListener('mousemove', onMove);
+    return () => {
+      window.removeEventListener('mousemove', onMove);
+      if (dockTimer.current !== null) clearTimeout(dockTimer.current);
+    };
+  }, [canHover]);
+
   const page = PAGE_COPY[pathname] ?? PAGE_COPY['/simulation'];
 
   return (
     <div className="dashboard-shell min-h-screen">
       {!s.chromeHidden && !presentation && (
-        <header className="dashboard-header sticky top-0 z-40 border-b border-[rgb(var(--fg-rgb)/0.08)]">
+        <header ref={headerRef} className="dashboard-header sticky top-0 z-40 border-b border-[rgb(var(--fg-rgb)/0.08)]">
           <div className="mx-auto flex max-w-[1680px] flex-wrap items-center gap-3 px-4 py-3 sm:px-6 lg:px-8">
             <Link href="/" title="Back to project overview" className="flex shrink-0 items-center gap-2.5 rounded-xl focus-visible:outline">
               <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--c-accent)]/15 text-[var(--c-accent)]">
@@ -229,18 +282,38 @@ export function DashboardFrame({ children }: { children: ReactNode }) {
         </header>
       )}
 
-      <main className={`mx-auto max-w-[1680px] px-4 pt-5 sm:px-6 sm:pt-7 lg:px-8 ${s.chromeHidden || presentation ? 'pb-10' : 'pb-[390px] lg:pb-[300px]'}`}>
+      <main className={`mx-auto max-w-[1680px] px-4 pt-5 sm:px-6 sm:pt-7 lg:px-8 ${s.chromeHidden || presentation ? 'pb-10' : canHover ? 'pb-28' : 'pb-[390px] lg:pb-[300px]'}`}>
         <div key={pathname} className="dashboard-page">
           {children}
         </div>
       </main>
 
       {!s.chromeHidden && !presentation && (
-        <div className="dashboard-dock fixed inset-x-0 bottom-0 z-30 px-3 pt-8 pb-3 sm:px-5 sm:pb-4">
+        <div
+          className={`dashboard-dock fixed inset-x-0 bottom-0 z-30 px-3 pb-3 sm:px-5 sm:pb-4 ${dockOpen ? 'pt-8' : 'dock-closed pt-2'}`}
+          onMouseEnter={() => {
+            overDock.current = true;
+            setDockOpen(true);
+          }}
+          onMouseLeave={() => {
+            overDock.current = false;
+          }}
+        >
           <div className="mx-auto max-w-[1080px] space-y-2">
             <div className="rounded-lg border border-[rgb(var(--fg-rgb)/0.08)] bg-[var(--c-panel)]/95 px-3 py-1.5 text-center text-xs text-[var(--c-text)] shadow-lg">
               {s.caption}
+              {!dockOpen && (
+                <button
+                  type="button"
+                  onClick={() => setDockOpen(true)}
+                  className="ml-3 rounded-md border border-[rgb(var(--fg-rgb)/0.12)] px-2 py-0.5 text-[10px] text-[var(--c-muted)] hover:text-[var(--c-text)]"
+                >
+                  ▲ Controls
+                </button>
+              )}
             </div>
+            <div className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out ${dockOpen ? 'grid-rows-[1fr] opacity-100' : 'pointer-events-none grid-rows-[0fr] opacity-0'}`}>
+            <div className="min-h-0 space-y-2 overflow-hidden">
             <div className="rounded-xl border border-[rgb(var(--fg-rgb)/0.08)] bg-[var(--c-panel)]/95 px-3 pt-2 pb-1 shadow-lg">
               <div className="mb-1 flex items-center gap-3">
                 <span className="w-16 shrink-0 text-[10px] text-[var(--c-muted)] tabular-nums">{fmtClock(s.snap.timeHrs)} sim</span>
@@ -277,6 +350,8 @@ export function DashboardFrame({ children }: { children: ReactNode }) {
               onPause={s.togglePause}
             />
             <p className="hidden text-center text-[10px] text-[var(--c-muted)] sm:block">Illustrative simulation outputs, not field measurements</p>
+            </div>
+            </div>
           </div>
         </div>
       )}

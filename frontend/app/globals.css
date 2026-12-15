@@ -413,6 +413,10 @@ input:focus-visible {
 .dashboard-dock > * {
   pointer-events: auto;
 }
+/* Collapsed dock: only the caption pill remains, no shadowing gradient over the page. */
+.dashboard-dock.dock-closed {
+  background: none;
+}
 
 /* Page transition: fresh keyed element on every route change. */
 @keyframes page-in {
