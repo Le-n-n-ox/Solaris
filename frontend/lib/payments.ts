@@ -26,6 +26,9 @@ export interface PayConfig {
   recommendation: { kind: "solar" | "peak" | "standard"; text: string };
   packages: PayPackage[];
   note: string;
+  /** Who sends M-Pesa prompts to real numbers: Safaricom Daraja sandbox (real PIN prompt) or Paystack test mode. */
+  mpesa_provider?: "daraja" | "paystack";
+  daraja_sandbox_amount?: number | null;
 }
 
 export interface Payment {
@@ -41,6 +44,8 @@ export interface Payment {
   mode: string;
   channel: string | null;
   fulfilled_by: string | null;
+  provider?: string | null;
+  note?: string | null;
 }
 
 export interface InitResult {

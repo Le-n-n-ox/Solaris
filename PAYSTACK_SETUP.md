@@ -37,6 +37,32 @@ Choose the **M-Pesa prompt** tab, enter a Kenyan number in any common format (`0
 - **Confirmed: Paystack's sandbox does not send prompts to real phones.** On 2026-12-15, two attempts with a real Safaricom number were declined by Paystack with *"Declined. Please use the test mobile money number since you are doing a test transaction."* The app now shows this plainly, with a **Use 0710 000 000** button. Real PIN prompts need **live** Paystack keys, which means real money and an activated business account; this demo refuses live keys by design.
 - **The full phone number is never sent back to the browser or stored.** Only a masked version is shown.
 
+## 2b. Real phone prompts: Safaricom Daraja sandbox
+
+Paystack's sandbox can't prompt real phones, so **real Safaricom numbers go to Safaricom's Daraja sandbox**. It sends a real M-Pesa PIN prompt. Paystack's test number `0710 000 000` still goes to Paystack, and card payments stay on Paystack.
+
+```text
+DARAJA_CONSUMER_KEY=...       # developer.safaricom.co.ke → your app
+DARAJA_CONSUMER_SECRET=...
+DARAJA_PASSKEY=...            # Lipa Na M-Pesa sandbox passkey
+DARAJA_SANDBOX_AMOUNT=1       # optional; every sandbox prompt asks for this (default KES 1)
+DARAJA_SHORTCODE=174379       # optional; Safaricom's public sandbox paybill
+```
+
+**Safety and security:**
+- Only the sandbox host is ever called.
+- Every prompt asks for **KES 1**, whatever package is chosen; the receipt shows both the package price and the sandbox amount.
+- Safaricom's callbacks aren't signed. The callback URL carries a secret token (`/api/pay/stk/cb/<token>`, derived from the consumer secret), and every "success" is double-checked with Safaricom's STK query before charging starts.
+- Duplicate callbacks never charge twice, and amount mismatches are rejected.
+
+**Results:**
+- Approval → **Paid ✓** and the e-boda charges.
+- Otherwise the app shows Safaricom's reason: "Request cancelled by user", "No response from user" (prompt expired after about a minute), or a wrong PIN.
+- If the Safaricom sandbox is busy, the app offers the Paystack test number instead.
+- The callback needs the ngrok tunnel. Without it, the app still finds the result by checking with Safaricom every 8 s.
+
+**Live check (2026-12-15):** a KES 1 prompt to a real Safaricom number was accepted by Safaricom ("Request accepted for processing"). It expired unanswered ("No response from user"), and the app showed that reason.
+
 ## 3. Keys (`.env` in the project root, never committed)
 
 ```text

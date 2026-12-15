@@ -230,6 +230,12 @@ export function ChargeCheckout({ onLocalSimulate, onPaid, compact }: ChargeCheck
           <dd className="text-right font-semibold">{kes(p.amount_kes)}</dd>
           <dt className="text-[#9aa7b4]">Status</dt>
           <dd className="text-right font-semibold" style={{ color: st.color }}>{st.label}</dd>
+          {p.provider === 'daraja' && p.note && (
+            <>
+              <dt className="text-[#9aa7b4]">M-Pesa</dt>
+              <dd className="text-right">{p.note}</dd>
+            </>
+          )}
           {p.channel && (
             <>
               <dt className="text-[#9aa7b4]">Channel</dt>
@@ -240,7 +246,9 @@ export function ChargeCheckout({ onLocalSimulate, onPaid, compact }: ChargeCheck
         <p className="text-[11px] text-[#9aa7b4]">
           {p.status === 'simulated'
             ? 'Simulated: no payment provider was contacted and no money moved.'
-            : 'Paystack TEST MODE: no real money moved.'}
+            : p.provider === 'daraja'
+              ? 'Safaricom Daraja SANDBOX: test environment, sandbox amount only.'
+              : 'Paystack TEST MODE: no real money moved.'}
           {phase.local ? ' Offline browser simulation.' : ''}
         </p>
         <button
@@ -267,7 +275,7 @@ export function ChargeCheckout({ onLocalSimulate, onPaid, compact }: ChargeCheck
         <div className="flex items-center gap-2 text-xs text-[#9aa7b4] tabular-nums">
           <Loader2 size={13} className="animate-spin" aria-hidden /> Waiting for approval · {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}
         </div>
-        <p className="text-[10px] text-[#9aa7b4]/80">Ref {phase.reference} · Paystack TEST MODE</p>
+        <p className="text-[10px] text-[#9aa7b4]/80">Ref {phase.reference} · sandbox / test mode</p>
         <button type="button" onClick={cancelWaiting} className="rounded-lg border border-white/15 px-3 py-1.5 text-xs font-semibold text-[#9aa7b4] hover:text-white">
           Cancel
         </button>
@@ -370,8 +378,17 @@ export function ChargeCheckout({ onLocalSimulate, onPaid, compact }: ChargeCheck
             onChange={(e) => setPhone(e.target.value)}
             className="rounded-lg border border-white/15 bg-black/30 px-3 py-2 text-base tracking-wide text-white outline-none focus:border-[#3ddc84]"
           />
-          <span className="text-[10px] text-[#9aa7b4]/80">
-            Sandbox: Paystack&apos;s test number <button type="button" className="underline" onClick={() => setPhone('0710 000 000')}>0710 000 000</button> approves instantly.
+          <span className="text-[10px] leading-snug text-[#9aa7b4]/80">
+            {cfg?.mpesa_provider === 'daraja' ? (
+              <>
+                Safaricom Daraja sandbox: sends a <b>real PIN prompt</b> to this phone for KES {cfg.daraja_sandbox_amount ?? 1} (sandbox amount).
+                No-prompt option: <button type="button" className="underline" onClick={() => setPhone('0710 000 000')}>0710 000 000</button> (Paystack test, approves instantly).
+              </>
+            ) : (
+              <>
+                Sandbox: Paystack&apos;s test number <button type="button" className="underline" onClick={() => setPhone('0710 000 000')}>0710 000 000</button> approves instantly.
+              </>
+            )}
           </span>
         </label>
       )}

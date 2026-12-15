@@ -85,7 +85,10 @@ CREATE TABLE IF NOT EXISTS payments (
     mode TEXT NOT NULL DEFAULT 'test',
     channel TEXT,
     fulfilled_by TEXT,
-    ev_session_id INTEGER
+    ev_session_id INTEGER,
+    provider TEXT NOT NULL DEFAULT 'paystack',
+    provider_ref TEXT,
+    note TEXT
 );
 """
 
@@ -113,6 +116,12 @@ def init_db(path: str | Path | None = None) -> Path:
         set_db_path(path)
     with _connect() as conn:
         conn.executescript(SCHEMA)
+        # Migrate payments tables created before the Daraja columns existed.
+        cols = {r["name"] for r in conn.execute("PRAGMA table_info(payments)")}
+        for name, ddl in (("provider", "TEXT NOT NULL DEFAULT 'paystack'"),
+                          ("provider_ref", "TEXT"), ("note", "TEXT")):
+            if name not in cols:
+                conn.execute(f"ALTER TABLE payments ADD COLUMN {name} {ddl}")
     return _db_path
 
 
@@ -354,3 +363,20 @@ def payment_totals() -> dict[str, float]:
             out[f"{k}_kes"] = float(r["kes"])
             out[f"{k}_kwh"] = float(r["kwh"])
     return out
+
+
+def set_payment_provider(reference: str, provider: str, provider_ref: str | None) -> None:
+    with _connect() as conn:
+        conn.execute("UPDATE payments SET provider = ?, provider_ref = ? WHERE reference = ?",
+                     (provider, provider_ref, reference))
+
+
+def set_payment_note(reference: str, note: str) -> None:
+    with _connect() as conn:
+        conn.execute("UPDATE payments SET note = ? WHERE reference = ?", (note, reference))
+
+
+def payment_by_provider_ref(provider_ref: str) -> dict[str, Any] | None:
+    with _connect() as conn:
+        row = conn.execute("SELECT * FROM payments WHERE provider_ref = ?", (provider_ref,)).fetchone()
+    return dict(row) if row else None

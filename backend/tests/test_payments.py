@@ -24,6 +24,9 @@ def _paystack_env(monkeypatch, tmp_path):
     monkeypatch.setenv("PAYSTACK_PUBLIC_KEY", FAKE_PK)
     monkeypatch.setenv("PUBLIC_BASE_URL", "https://demo.example.test")
     store.init_db(tmp_path / "pay.db")
+    # Paystack tests run without Daraja; the Daraja tests below switch it on with fake config.
+    monkeypatch.setattr(payments, "daraja_cfg", lambda: None)
+    payments._last_query.clear()
     yield
     store.set_db_path(None)
 
@@ -281,3 +284,137 @@ def test_sandbox_decline_of_real_number_is_explained(client, monkeypatch):
     assert detail["test_number"] == "0710 000 000"
     assert "Charge attempted" not in detail["message"]
     assert not state.ev["active"]
+
+
+
+# -- Safaricom Daraja (sandbox STK push) ---------------------------------------
+from app import daraja  # noqa: E402
+
+FAKE_DARAJA = {"key": "k", "secret": "daraja-secret", "passkey": "pk", "shortcode": "174379", "amount": 1}
+
+
+class FakeDaraja:
+    def __init__(self) -> None:
+        self.pushes: list[dict] = []
+        self.query_result: dict = {"pending": True}
+
+    def push(self, cfg, phone, amount, callback_url):
+        self.pushes.append({"phone": phone, "amount": amount, "callback_url": callback_url})
+        return {"ResponseCode": "0", "CheckoutRequestID": f"ws_CO_{len(self.pushes)}",
+                "CustomerMessage": "Success. Request accepted for processing"}
+
+    def query(self, cfg, checkout_id):
+        return dict(self.query_result)
+
+
+@pytest.fixture()
+def fdaraja(monkeypatch):
+    f = FakeDaraja()
+    monkeypatch.setattr(payments, "daraja_cfg", lambda: dict(FAKE_DARAJA))
+    monkeypatch.setattr(daraja, "stk_push", f.push)
+    monkeypatch.setattr(daraja, "stk_query", f.query)
+    return f
+
+
+def _cb(checkout_id, code=0, amount=1, receipt="TST123"):
+    items = [{"Name": "Amount", "Value": amount}, {"Name": "MpesaReceiptNumber", "Value": receipt}]
+    return {"Body": {"stkCallback": {"MerchantRequestID": "m", "CheckoutRequestID": checkout_id,
+                                     "ResultCode": code, "ResultDesc": "ok" if code == 0 else "Request cancelled by user",
+                                     **({"CallbackMetadata": {"Item": items}} if code == 0 else {})}}}
+
+
+def _cb_path():
+    return f"/payments/stk/cb/{daraja.callback_token(FAKE_DARAJA)}"
+
+
+def test_daraja_real_number_sends_kes1_prompt(client, fake, fdaraja):
+    out = _mpesa(client, phone="0712 345 678", package="full").json()
+    assert out["provider"] == "daraja" and out["charged_kes"] == 1
+    push = fdaraja.pushes[0]
+    assert push["phone"] == "254712345678" and push["amount"] == 1
+    assert push["callback_url"].startswith("https://demo.example.test/api/pay/stk/cb/")
+    assert "mpesa" not in push["callback_url"].lower()
+    assert fake.calls == []  # Paystack not involved
+    assert out["payment"]["status"] == "pending" and not state.ev["active"]
+
+
+def test_daraja_test_number_still_uses_paystack(client, fake, fdaraja):
+    fake.charge_data = {"status": "pay_offline"}
+    out = _mpesa(client, phone="0710 000 000").json()
+    assert out.get("provider") != "daraja" and fdaraja.pushes == []
+    assert fake.last_charge["mobile_money"]["phone"] == "+254710000000"
+
+
+def test_daraja_callback_needs_secret_token(client, fdaraja):
+    _mpesa(client)
+    r = client.post("/payments/stk/cb/wrong-token", json=_cb("ws_CO_1"))
+    assert r.status_code == 404 and not state.ev["active"]
+
+
+def test_daraja_callback_success_fulfils_once(client, fdaraja):
+    ref = _mpesa(client).json()["reference"]
+    fdaraja.query_result = {"ResultCode": "0", "ResultDesc": "The service request is processed successfully."}
+    r = client.post(_cb_path(), json=_cb("ws_CO_1"))
+    assert r.json()["ResultCode"] == 0
+    p = store.get_payment(ref)
+    assert p["status"] == "paid" and p["fulfilled_by"] == "daraja-callback"
+    assert "TST123" in (p["note"] or "")
+    assert state.ev["active"]
+    session_wh = state.ev["session_wh"]
+    client.post(_cb_path(), json=_cb("ws_CO_1"))  # duplicate
+    assert state.ev["session_wh"] == session_wh
+
+
+def test_daraja_callback_rejected_if_query_disagrees(client, fdaraja):
+    ref = _mpesa(client).json()["reference"]
+    fdaraja.query_result = {"ResultCode": "1032", "ResultDesc": "Request cancelled by user"}
+    client.post(_cb_path(), json=_cb("ws_CO_1"))  # forged "success"
+    assert store.get_payment(ref)["status"] == "failed" and not state.ev["active"]
+
+
+def test_daraja_callback_amount_mismatch(client, fdaraja):
+    ref = _mpesa(client).json()["reference"]
+    client.post(_cb_path(), json=_cb("ws_CO_1", amount=5))
+    assert store.get_payment(ref)["status"] == "mismatch" and not state.ev["active"]
+
+
+def test_daraja_cancelled_shows_reason(client, fdaraja):
+    ref = _mpesa(client).json()["reference"]
+    client.post(_cb_path(), json=_cb("ws_CO_1", code=1032))
+    v = client.get(f"/payments/verify/{ref}").json()
+    assert v["payment"]["status"] == "failed"
+    assert "cancelled" in (v["message"] or "").lower()
+
+
+def test_daraja_verify_polls_query(client, fdaraja):
+    ref = _mpesa(client).json()["reference"]
+    assert client.get(f"/payments/verify/{ref}").json()["payment"]["status"] == "pending"
+    payments._last_query.clear()
+    fdaraja.query_result = {"ResultCode": "0", "ResultDesc": "processed"}
+    v = client.get(f"/payments/verify/{ref}").json()
+    assert v["payment"]["status"] == "paid" and v["fulfilled_now"] is True
+    assert state.ev["active"]
+
+
+def test_daraja_unavailable_offers_test_number(client, fdaraja, monkeypatch):
+    def busy(*a, **k):
+        raise daraja.DarajaUnreachable("System is busy")
+    monkeypatch.setattr(daraja, "stk_push", busy)
+    r = _mpesa(client)
+    assert r.status_code == 503
+    assert r.json()["detail"]["sandbox_number_required"] is True
+
+
+def test_daraja_secrets_never_returned(client, fdaraja):
+    r = _mpesa(client)
+    assert "daraja-secret" not in r.text and daraja.callback_token(FAKE_DARAJA) not in r.text
+    assert "daraja-secret" not in client.get("/payments/config").text
+
+
+
+def test_daraja_still_processing_is_not_a_failure(client, fdaraja):
+    # Real sandbox reply while the rider hasn't entered the PIN yet.
+    ref = _mpesa(client).json()["reference"]
+    fdaraja.query_result = {"ResultCode": "4999", "ResultDesc": "The transaction is still under processing"}
+    v = client.get(f"/payments/verify/{ref}").json()
+    assert v["payment"]["status"] == "pending"

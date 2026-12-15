@@ -34,7 +34,7 @@ from dotenv import dotenv_values
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from . import store
+from . import daraja, store
 from .sim import state
 
 log = logging.getLogger("solaris.payments")
@@ -204,7 +204,7 @@ def _public(p: dict[str, Any] | None) -> dict[str, Any] | None:
         return None
     keep = ("reference", "ts_created", "ts_paid", "package_id", "kwh", "sim_wh",
             "amount_kes", "currency", "status", "mode", "channel", "fulfilled_by",
-            "ev_session_id")
+            "ev_session_id", "provider", "note")
     out = {k: p.get(k) for k in keep}
     out["package_label"] = PACKAGES.get(str(p.get("package_id")), {}).get("label", p.get("package_id"))
     return out
@@ -304,6 +304,8 @@ def config() -> dict[str, Any]:
         "callback_url": callback_url(),
         "public_base_url": public_base_url(),
         "sim_wh_per_kwh": SIM_WH_PER_KWH,
+        "mpesa_provider": "daraja" if daraja_cfg() else "paystack",
+        "daraja_sandbox_amount": (daraja_cfg() or {}).get("amount"),
         "note": "TEST MODE: no real money. Prices are illustrative.",
         **current_pricing(),
     }
@@ -382,16 +384,139 @@ def _mpesa_error(reason: str) -> dict[str, Any]:
 MPESA_WAITING = {"pay_offline", "pending", "ongoing", "processing", "send_otp", "send_pin", "send_phone"}
 
 
+PAYSTACK_TEST_PHONE = "+254710000000"
+DARAJA_TIMEOUT_S = 120
+_last_query: dict[str, float] = {}  # reference -> last STK query time (sandbox rate limits)
+
+
+def daraja_cfg() -> dict[str, Any] | None:
+    return daraja.config(_env())
+
+
+def daraja_callback_url(cfg: dict[str, Any]) -> str:
+    base = public_base_url()
+    # Path deliberately avoids words like "mpesa"/"safaricom", which Daraja is reported to reject in callback URLs.
+    return f"{base}/api/pay/stk/cb/{daraja.callback_token(cfg)}" if base else "https://example.com/solaris-no-tunnel"
+
+
 @router.post("/mpesa", summary="Send an M-Pesa payment prompt (STK push) to a phone")
 def mpesa(body: MpesaIn) -> dict[str, Any]:
+    """Real Safaricom numbers go to Daraja sandbox (real PIN prompt, KES 1).
+    Paystack's test number 0710 000 000 (or no Daraja keys) goes to Paystack test mode."""
+    phone = normalize_ke_phone(body.phone)
+    if phone is None:
+        raise HTTPException(status_code=400, detail={"offline": False, "message": "Enter a Kenyan M-Pesa number, e.g. 0712 345 678."})
+    cfg = daraja_cfg()
+    if cfg is not None and phone != PAYSTACK_TEST_PHONE:
+        return _mpesa_daraja(body, phone, cfg)
+    return _mpesa_paystack(body, phone)
+
+
+def _mpesa_daraja(body: MpesaIn, phone: str, cfg: dict[str, Any]) -> dict[str, Any]:
+    pkg, amount_kes = _price(body.package_id)
+    charged = int(cfg["amount"])
+    reference = f"SOL-{uuid.uuid4().hex[:16]}"
+    store.insert_payment(reference, body.package_id, pkg["kwh"], pkg["kwh"] * SIM_WH_PER_KWH,
+                         amount_kes, charged * 100, clean_email(body.email), mode="test")
+    store.set_payment_note(reference, f"Daraja sandbox prompt for KES {charged} (package price KES {amount_kes:g})")
+    try:
+        res = daraja.stk_push(cfg, phone[1:], charged, daraja_callback_url(cfg))
+    except daraja.DarajaUnreachable as exc:
+        store.set_payment_status(reference, "failed")
+        store.set_payment_note(reference, f"Safaricom sandbox unavailable: {exc}")
+        raise HTTPException(status_code=503, detail={
+            "offline": False, "sandbox_number_required": True, "test_number": TEST_MPESA_NUMBER,
+            "message": (f"Safaricom's sandbox didn't respond ({exc}). Try again, or use {TEST_MPESA_NUMBER} "
+                        "(Paystack test number, approves instantly)."),
+        }) from None
+    except daraja.DarajaError as exc:
+        store.set_payment_status(reference, "failed")
+        store.set_payment_note(reference, f"Safaricom: {exc}")
+        raise HTTPException(status_code=402, detail={"offline": False, "message": f"Safaricom: {exc}"}) from None
+    store.set_payment_provider(reference, "daraja", str(res["CheckoutRequestID"]))
+    return {
+        "reference": reference,
+        "provider": "daraja",
+        "phone": mask_phone(phone),
+        "amount_kes": amount_kes,
+        "charged_kes": charged,
+        "kwh": pkg["kwh"],
+        "package_label": pkg["label"],
+        "paystack_status": "pay_offline",
+        "display_text": str(res.get("CustomerMessage") or "Enter your M-Pesa PIN on your phone to approve.")
+        + f" (Sandbox prompt: KES {charged}.)",
+        "timeout_s": DARAJA_TIMEOUT_S,
+        "payment": _public(store.get_payment(reference)),
+    }
+
+
+def _daraja_settle(reference: str, result_code: Any, result_desc: str | None, by: str) -> bool:
+    """Apply a final Daraja result. Returns True if this call started the charge."""
+    if str(result_code) == "0":
+        return fulfil(reference, by, "mpesa")
+    if store.claim_payment(reference, "pending", "failed", by, "mpesa"):
+        store.set_payment_note(reference, f"Safaricom: {result_desc or 'payment not completed'}")
+    return False
+
+
+@router.post("/stk/cb/{token}", summary="Safaricom Daraja STK callback (secret path)", include_in_schema=False)
+async def daraja_callback(token: str, request: Request) -> dict[str, Any]:
+    cfg = daraja_cfg()
+    if cfg is None or not daraja.valid_callback_token(cfg, token):
+        raise HTTPException(status_code=404, detail="Not found")
+    try:
+        cb = daraja.parse_callback(await request.json())
+    except ValueError:
+        return {"ResultCode": 0, "ResultDesc": "Ignored"}
+    p = store.payment_by_provider_ref(str(cb["checkout_request_id"] or ""))
+    if p is None or p["status"] != "pending":
+        return {"ResultCode": 0, "ResultDesc": "Accepted"}
+    if str(cb["result_code"]) == "0":
+        expected = int(p["amount_subunits"]) / 100
+        if cb["amount"] is not None and float(cb["amount"]) != expected:
+            store.set_payment_status(p["reference"], "mismatch")
+            store.set_payment_note(p["reference"], f"Amount mismatch: got KES {cb['amount']}, expected KES {expected:g}")
+            return {"ResultCode": 0, "ResultDesc": "Accepted"}
+        # Callbacks are unsigned: confirm with Safaricom before charging (unless the sandbox is unreachable).
+        try:
+            q = daraja.stk_query(cfg, str(cb["checkout_request_id"]))
+            if not daraja.is_pending(q) and str(q.get("ResultCode")) != "0":
+                _daraja_settle(p["reference"], q.get("ResultCode"), q.get("ResultDesc"), "daraja-callback")
+                return {"ResultCode": 0, "ResultDesc": "Accepted"}
+        except (daraja.DarajaUnreachable, daraja.DarajaError):
+            pass
+        if cb["receipt"]:
+            store.set_payment_note(p["reference"], f"M-Pesa receipt {cb['receipt']} (Daraja sandbox, KES {expected:g})")
+    _daraja_settle(p["reference"], cb["result_code"], cb["result_desc"], "daraja-callback")
+    return {"ResultCode": 0, "ResultDesc": "Accepted"}
+
+
+def _verify_daraja(p: dict[str, Any]) -> dict[str, Any]:
+    ref = p["reference"]
+    if p["status"] != "pending" or not p.get("provider_ref"):
+        return {"payment": _public(p), "fulfilled_now": False, "message": p.get("note")}
+    cfg = daraja_cfg()
+    now = time.time()
+    if cfg is None or now - _last_query.get(ref, 0.0) < 8.0:
+        return {"payment": _public(p), "fulfilled_now": False, "paystack_status": "pending"}
+    _last_query[ref] = now
+    try:
+        q = daraja.stk_query(cfg, str(p["provider_ref"]))
+    except (daraja.DarajaUnreachable, daraja.DarajaError):
+        return {"payment": _public(p), "fulfilled_now": False, "paystack_status": "pending"}
+    if daraja.is_pending(q):
+        return {"payment": _public(p), "fulfilled_now": False, "paystack_status": "pending"}
+    started = _daraja_settle(ref, q.get("ResultCode"), q.get("ResultDesc"), "daraja-query")
+    p2 = store.get_payment(ref) or p
+    return {"payment": _public(p2), "fulfilled_now": started, "message": p2.get("note")}
+
+
+def _mpesa_paystack(body: MpesaIn, phone: str) -> dict[str, Any]:
     mode = key_mode()
     if mode == "live":
         raise HTTPException(status_code=403, detail="Live Paystack keys detected: payments are disabled in this demo.")
     if mode != "test":
         raise HTTPException(status_code=503, detail={"offline": True, "message": "Paystack test keys are not configured."})
-    phone = normalize_ke_phone(body.phone)
-    if phone is None:
-        raise HTTPException(status_code=400, detail={"offline": False, "message": "Enter a Kenyan M-Pesa number, e.g. 0712 345 678."})
     pkg, amount_kes = _price(body.package_id)
     subunits = int(round(amount_kes * 100))
     reference = f"SOL-{uuid.uuid4().hex[:16]}"
@@ -448,6 +573,8 @@ def verify(reference: str) -> dict[str, Any]:
     p = store.get_payment(reference)
     if p is None:
         raise HTTPException(status_code=404, detail="Unknown payment reference")
+    if p.get("provider") == "daraja":
+        return _verify_daraja(p)
     if p["status"] in ("paid", "simulated", "mismatch"):
         return {"payment": _public(p), "fulfilled_now": False}
     try:
