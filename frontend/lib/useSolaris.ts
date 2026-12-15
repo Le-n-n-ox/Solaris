@@ -354,12 +354,14 @@ export function useSolaris(): UseSolaris {
       // Paused: freeze the last merged frame (sim clock, backend overlay, narration all hold).
       if (!pausedRef.current) {
         const s = engine.tick(dt);
-        if (!tourRef.current && s.stateKey !== lastKeyRef.current && now - lastNarRef.current > 7000) {
-          lastKeyRef.current = s.stateKey;
+        // Narrate what is on screen (backend state when live), not the hidden local engine.
+        const shown = toDisplay(s);
+        if (!tourRef.current && shown.stateKey !== lastKeyRef.current && now - lastNarRef.current > 7000) {
+          lastKeyRef.current = shown.stateKey;
           lastNarRef.current = now;
-          void say(s.stateKey, langRef.current);
+          void say(shown.stateKey, langRef.current);
         }
-        mergedRef.current = toDisplay(s);
+        mergedRef.current = shown;
       } else if (scrubRefresh.current) {
         // Paused + scrubbed: show the new hour now (sky, sun, loads), clock stays held.
         mergedRef.current = { ...engine.tick(0), backendMode: "offline" };
