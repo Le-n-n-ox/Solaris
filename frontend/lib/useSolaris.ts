@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CLINIC_W, EV_REQ_W, homesProfile, shopsProfile, solarProfile } from "./sim/profiles";
 import { runComparison, SimEngine, type ComparisonResult, type ScenarioKind } from "./sim/engine";
-import { LANG_NEXT, NARRATION, speak } from "./sim/narration";
+import { LANG_NEXT, NARRATION, preloadVoice, speak, stopSpeech } from "./sim/narration";
 import type { EvStatus, ForecastPoint, Lang, SimSnapshot, StateKey } from "./sim/types";
 import { askSolaris, fetchExplanation, type AiExplanation, type ChatMessage } from "./ai";
 import { runTour, type CamPose } from "./tour";
@@ -249,13 +249,7 @@ export function useSolaris(): UseSolaris {
   const setVoice = useCallback((v: boolean) => {
     voiceRef.current = v;
     setVoiceState(v);
-    if (!v && typeof window !== "undefined" && "speechSynthesis" in window) {
-      try {
-        window.speechSynthesis.cancel();
-      } catch {
-        /* ignored */
-      }
-    }
+    if (!v && typeof window !== "undefined") stopSpeech();
   }, []);
 
   const setAutoRotate = useCallback((v: boolean) => {
@@ -268,6 +262,11 @@ export function useSolaris(): UseSolaris {
     setCaption(text);
     if (!voiceRef.current) return Promise.resolve();
     return speak(text, l);
+  }, []);
+
+  // Fetch the ElevenLabs clip manifest early so the first narration starts instantly.
+  useEffect(() => {
+    preloadVoice();
   }, []);
 
   const setLangAndSay = useCallback(
@@ -592,13 +591,7 @@ export function useSolaris(): UseSolaris {
   const toggleTour = useCallback(() => {
     if (tourRef.current) {
       tourCancel.current = true;
-      if (typeof window !== "undefined" && "speechSynthesis" in window) {
-        try {
-          window.speechSynthesis.cancel();
-        } catch {
-          /* ignored */
-        }
-      }
+      if (typeof window !== "undefined") stopSpeech();
     } else {
       void startTour();
     }

@@ -124,8 +124,20 @@ NVIDIA_API_KEY=...        # server-side only (FastAPI + /api/ai/* routes)
 NVIDIA_BASE_URL=https://integrate.api.nvidia.com/v1
 NVIDIA_MODEL_ID=nvidia/nemotron-3.5-bolt-e4b   # tried first; chain fails over from here
 NVIDIA_FALLBACK_MODEL_IDS=  # optional comma-separated overrides for the fallback chain
-ELEVENLABS_API_KEY=...    # reserved; narration uses speechSynthesis
+ELEVENLABS_API_KEY=...    # only for scripts/generate-voice.mjs (pre-generates narration MP3s)
+ELEVENLABS_VOICE_ID=      # optional; default Lu0MEEkGSbImpb3wVQ2m (Kevin King, Kenyan English & Swahili)
 ```
+
+## Narration voice (ElevenLabs)
+
+All 34 narration lines (EN / Kiswahili / Dholuo + guided-tour lines) are pre-generated with
+ElevenLabs (`eleven_v4`, voice "Kevin King – Kenyan English & Swahili") into
+`frontend/public/voice/` and committed. The demo plays these MP3s: instant, offline, and no API
+key or credits needed at runtime. The browser voice is only a fallback for lines without a clip.
+Dholuo has no ElevenLabs language, so it is read with Swahili pronunciation.
+
+After editing narration text, run `node scripts/generate-voice.mjs` in `frontend/`. Only new or
+changed lines are generated; `--dry-run` shows the character cost first.
 
 ## Payments (Paystack, test mode)
 

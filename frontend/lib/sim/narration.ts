@@ -50,8 +50,79 @@ export const NARRATION: Record<Lang, Strings> = {
   },
 };
 
-/** Speak one line. Resolves when done, on error, or after 15 s. Never rejects. */
-export function speak(text: string, lang: Lang): Promise<void> {
+/* ---- Voice: pre-generated ElevenLabs clips (public/voice/, see scripts/generate-voice.mjs),
+ * with the browser's speechSynthesis as a fallback for any line without a clip. ---- */
+
+type VoiceManifest = { voice: string; model: string; clips: Record<string, string> };
+
+let manifestPromise: Promise<VoiceManifest | null> | null = null;
+let currentAudio: HTMLAudioElement | null = null;
+let currentDone: (() => void) | null = null;
+
+function loadManifest(): Promise<VoiceManifest | null> {
+  if (manifestPromise === null) {
+    manifestPromise = fetch("/voice/manifest.json", { cache: "force-cache" })
+      .then((r) => (r.ok ? (r.json() as Promise<VoiceManifest>) : null))
+      .catch(() => null);
+  }
+  return manifestPromise;
+}
+
+/** Warm the manifest + first clips so the first narration starts instantly. */
+export function preloadVoice(): void {
+  if (typeof window === "undefined") return;
+  void loadManifest();
+}
+
+/** Stop whatever is speaking (ElevenLabs clip or browser voice). */
+export function stopSpeech(): void {
+  if (currentAudio !== null) {
+    currentAudio.pause();
+    currentAudio = null;
+  }
+  currentDone?.();
+  currentDone = null;
+  try {
+    window.speechSynthesis?.cancel();
+  } catch {
+    /* ignored */
+  }
+}
+
+/** Speak one line. Resolves when done, on error, or after a timeout. Never rejects. */
+export async function speak(text: string, lang: Lang): Promise<void> {
+  if (typeof window === "undefined") return;
+  stopSpeech();
+  const manifest = await loadManifest();
+  const url = manifest?.clips[`${lang}|${text}`];
+  if (url) {
+    const played = await playClip(url);
+    if (played) return;
+  }
+  return browserSpeak(text, lang);
+}
+
+/** Play an MP3 clip. Resolves true when it played to the end (or was stopped), false if it couldn't play. */
+function playClip(url: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    const audio = new Audio(url);
+    let settled = false;
+    const finish = (ok: boolean): void => {
+      if (settled) return;
+      settled = true;
+      if (currentAudio === audio) currentAudio = null;
+      resolve(ok);
+    };
+    currentAudio = audio;
+    currentDone = () => finish(true);
+    audio.onended = () => finish(true);
+    audio.onerror = () => finish(false);
+    setTimeout(() => finish(true), 20000);
+    audio.play().catch(() => finish(false));
+  });
+}
+
+function browserSpeak(text: string, lang: Lang): Promise<void> {
   return new Promise((resolve) => {
     try {
       const synth = window.speechSynthesis;
@@ -73,6 +144,7 @@ export function speak(text: string, lang: Lang): Promise<void> {
           resolve();
         }
       };
+      currentDone = finish;
       u.onend = finish;
       u.onerror = finish;
       setTimeout(finish, 15000);
