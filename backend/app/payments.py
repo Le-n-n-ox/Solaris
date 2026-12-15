@@ -304,7 +304,10 @@ def config() -> dict[str, Any]:
         "callback_url": callback_url(),
         "public_base_url": public_base_url(),
         "sim_wh_per_kwh": SIM_WH_PER_KWH,
-        "mpesa_provider": "daraja" if daraja_cfg() else "paystack",
+        "mpesa_provider": "daraja" if daraja_cfg() else ("paystack" if mode == "test" else None),
+        "mpesa_enabled": bool(daraja_cfg()) or mode == "test",
+        "card_enabled": mode == "test",
+        "paystack_enabled": mode == "test",
         "daraja_sandbox_amount": (daraja_cfg() or {}).get("amount"),
         "note": "TEST MODE: no real money. Prices are illustrative.",
         **current_pricing(),
@@ -409,6 +412,12 @@ def mpesa(body: MpesaIn) -> dict[str, Any]:
     cfg = daraja_cfg()
     if cfg is not None and phone != PAYSTACK_TEST_PHONE:
         return _mpesa_daraja(body, phone, cfg)
+    if cfg is not None and key_mode() != "test":
+        # Daraja-only mode: 0710 000 000 is a Paystack test number, but on Daraja it could be a
+        # real stranger's phone. Never prompt it.
+        raise HTTPException(status_code=400, detail={
+            "offline": False,
+            "message": "0710 000 000 is Paystack's test number. Enter your own Safaricom number to get the PIN prompt."})
     return _mpesa_paystack(body, phone)
 
 
@@ -424,10 +433,15 @@ def _mpesa_daraja(body: MpesaIn, phone: str, cfg: dict[str, Any]) -> dict[str, A
     except daraja.DarajaUnreachable as exc:
         store.set_payment_status(reference, "failed")
         store.set_payment_note(reference, f"Safaricom sandbox unavailable: {exc}")
+        if key_mode() == "test":
+            raise HTTPException(status_code=503, detail={
+                "offline": False, "sandbox_number_required": True, "test_number": TEST_MPESA_NUMBER,
+                "message": (f"Safaricom's sandbox didn't respond ({exc}). Try again, or use {TEST_MPESA_NUMBER} "
+                            "(Paystack test number, approves instantly)."),
+            }) from None
         raise HTTPException(status_code=503, detail={
-            "offline": False, "sandbox_number_required": True, "test_number": TEST_MPESA_NUMBER,
-            "message": (f"Safaricom's sandbox didn't respond ({exc}). Try again, or use {TEST_MPESA_NUMBER} "
-                        "(Paystack test number, approves instantly)."),
+            "offline": True,
+            "message": f"Safaricom's sandbox didn't respond ({exc}). Try again, or use Simulate payment for the demo.",
         }) from None
     except daraja.DarajaError as exc:
         store.set_payment_status(reference, "failed")

@@ -59,7 +59,7 @@ export default function RiderPage() {
           </span>
           <div className="flex-1">
             <h1 className="font-display text-lg font-bold leading-tight">Solaris e-boda charging</h1>
-            <p className="text-[11px] text-[#9aa7b4]">Rider view · simulation + Paystack test mode</p>
+            <p className="text-[11px] text-[#9aa7b4]">Rider view · simulation + sandbox payments</p>
           </div>
           <Link href="/" className="text-xs text-[#35d3ff]">Dashboard</Link>
         </header>
@@ -96,7 +96,7 @@ export default function RiderPage() {
         </section>
 
         <p className="text-center text-[10px] text-[#9aa7b4]/70">
-          Prices are illustrative. All figures are simulation outputs. Paystack TEST MODE — no real money.
+          Prices are illustrative. All figures are simulation outputs. Sandbox payments only (M-Pesa prompts via the Safaricom Daraja sandbox).
         </p>
       </div>
     </main>

@@ -418,3 +418,38 @@ def test_daraja_still_processing_is_not_a_failure(client, fdaraja):
     fdaraja.query_result = {"ResultCode": "4999", "ResultDesc": "The transaction is still under processing"}
     v = client.get(f"/payments/verify/{ref}").json()
     assert v["payment"]["status"] == "pending"
+
+
+
+# -- Daraja-only mode (no Paystack keys) ----------------------------------------
+@pytest.fixture()
+def daraja_only(monkeypatch, fdaraja):
+    monkeypatch.delenv("PAYSTACK_SECRET_KEY", raising=False)
+    monkeypatch.delenv("PAYSTACK_PUBLIC_KEY", raising=False)
+    monkeypatch.setattr(payments, "_env", lambda: {"PUBLIC_BASE_URL": "https://demo.example.test"})
+    return fdaraja
+
+
+def test_daraja_only_config(client, daraja_only):
+    c = client.get("/payments/config").json()
+    assert c["mpesa_enabled"] is True and c["card_enabled"] is False
+    assert c["mpesa_provider"] == "daraja" and c["public_key"] is None
+
+
+def test_daraja_only_real_number_works(client, daraja_only):
+    out = _mpesa(client, phone="0712 345 678").json()
+    assert out["provider"] == "daraja" and daraja_only.pushes[0]["phone"] == "254712345678"
+
+
+def test_daraja_only_never_prompts_paystack_test_number(client, daraja_only):
+    r = _mpesa(client, phone="0710 000 000")
+    assert r.status_code == 400
+    assert daraja_only.pushes == []
+
+
+def test_daraja_only_busy_sandbox_offers_simulate(client, daraja_only, monkeypatch):
+    def busy(*a, **k):
+        raise daraja.DarajaUnreachable("System is busy")
+    monkeypatch.setattr(daraja, "stk_push", busy)
+    d = _mpesa(client).json()["detail"]
+    assert d["offline"] is True and "sandbox_number_required" not in d

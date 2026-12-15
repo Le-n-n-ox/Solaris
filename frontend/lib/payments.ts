@@ -27,7 +27,10 @@ export interface PayConfig {
   packages: PayPackage[];
   note: string;
   /** Who sends M-Pesa prompts to real numbers: Safaricom Daraja sandbox (real PIN prompt) or Paystack test mode. */
-  mpesa_provider?: "daraja" | "paystack";
+  mpesa_provider?: "daraja" | "paystack" | null;
+  mpesa_enabled?: boolean;
+  card_enabled?: boolean;
+  paystack_enabled?: boolean;
   daraja_sandbox_amount?: number | null;
 }
 

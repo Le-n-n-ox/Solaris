@@ -1,4 +1,12 @@
-# Paystack setup (test mode)
+# Payments setup: Safaricom Daraja (M-Pesa) + optional Paystack (cards)
+
+> **Current setup: Daraja only.** With only the `DARAJA_*` keys in `.env` (no `PAYSTACK_*` keys), the app offers just the **M-Pesa prompt**: a real PIN prompt from the Safaricom Daraja sandbox for KES 1 (see §2b).
+> - The card tab, the email box and all Paystack wording are hidden.
+> - Paystack's test number `0710 000 000` is refused, because on Daraja it could be a stranger's phone.
+> - If Safaricom's sandbox is busy, **Simulate payment** is offered instead.
+>
+> To bring cards back, add `PAYSTACK_SECRET_KEY` and `PAYSTACK_PUBLIC_KEY`. Everything below about Paystack then applies again.
+
 
 E-boda riders pay for a charge through Paystack. Once the payment is confirmed, the Solaris optimizer schedules the charge in the simulation: solar surplus first, throttled at the evening peak, and the clinic always protected. This covers the EV-charging fees in the doc's business model (§6.2).
 

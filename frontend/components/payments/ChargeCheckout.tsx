@@ -150,7 +150,7 @@ export function ChargeCheckout({ onLocalSimulate, onPaid, compact }: ChargeCheck
         }
       }
       if (pollToken.current === token) {
-        setPhase({ kind: 'error', text: 'No approval within 3 minutes. If the rider approved late, the charge starts automatically when Paystack confirms.', offline: false });
+        setPhase({ kind: 'error', text: 'No approval in time. If the rider approved late, the charge starts automatically once the payment is confirmed.', offline: false });
       }
     } catch (e) {
       const err = e instanceof PayError ? e : new PayError('M-Pesa request failed.', false);
@@ -200,7 +200,12 @@ export function ChargeCheckout({ onLocalSimulate, onPaid, compact }: ChargeCheck
     cfg?.packages ?? OFFLINE_PACKAGES.map((p) => ({ ...p, amount_kes: p.kwh * OFFLINE_PER_KWH }));
   const selected = packages.find((p) => p.id === pkg) ?? packages[0];
   const liveKeys = cfg?.mode === 'live';
-  const canPay = cfg?.enabled === true && !backendDown;
+  const mpesaOn = !backendDown && (cfg?.mpesa_enabled ?? cfg?.enabled === true);
+  const cardOn = !backendDown && (cfg?.card_enabled ?? cfg?.enabled === true);
+  const paystackOn = cfg?.paystack_enabled ?? cfg?.enabled === true;
+  const canPay = mpesaOn || cardOn;
+  // Only offer the method(s) that are configured (Daraja-only => M-Pesa only).
+  const m: 'mpesa' | 'card' = method === 'card' && !cardOn ? 'mpesa' : method === 'mpesa' && !mpesaOn ? 'card' : method;
   const busy = phase.kind === 'working';
   const rec = cfg?.recommendation;
   const showSimulate = !canPay || (phase.kind === 'error' && phase.offline);
@@ -287,7 +292,7 @@ export function ChargeCheckout({ onLocalSimulate, onPaid, compact }: ChargeCheck
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-1.5">
         <span className="rounded-md border border-[#c79bff]/50 bg-[#c79bff]/10 px-2 py-0.5 text-[10px] font-bold tracking-wider text-[#c79bff]">
-          TEST MODE — NO REAL MONEY
+          {cardOn || !mpesaOn ? 'TEST MODE — NO REAL MONEY' : `SAFARICOM SANDBOX · KES ${cfg?.daraja_sandbox_amount ?? 1} PROMPTS`}
         </span>
         {cfg && (
           <span
@@ -342,7 +347,7 @@ export function ChargeCheckout({ onLocalSimulate, onPaid, compact }: ChargeCheck
         })}
       </div>
 
-      {canPay && (
+      {mpesaOn && cardOn && (
         <div className="grid grid-cols-2 gap-1 rounded-xl border border-white/10 bg-black/20 p-1" role="tablist" aria-label="Payment method">
           {([
             ['mpesa', 'M-Pesa prompt', <PhoneCall key="i" size={13} aria-hidden />],
@@ -352,12 +357,12 @@ export function ChargeCheckout({ onLocalSimulate, onPaid, compact }: ChargeCheck
               key={id}
               type="button"
               role="tab"
-              aria-selected={method === id}
+              aria-selected={m === id}
               onClick={() => setMethod(id)}
               className="flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors"
               style={{
-                background: method === id ? (id === 'mpesa' ? '#3ddc84' : '#35d3ff') : 'transparent',
-                color: method === id ? '#05222b' : '#9aa7b4',
+                background: m === id ? (id === 'mpesa' ? '#3ddc84' : '#35d3ff') : 'transparent',
+                color: m === id ? '#05222b' : '#9aa7b4',
               }}
             >
               {icon} {label}
@@ -366,7 +371,7 @@ export function ChargeCheckout({ onLocalSimulate, onPaid, compact }: ChargeCheck
         </div>
       )}
 
-      {canPay && method === 'mpesa' && (
+      {mpesaOn && m === 'mpesa' && (
         <label className="flex flex-col gap-1 text-[11px] text-[#9aa7b4]">
           M-Pesa phone number
           <input
@@ -381,8 +386,12 @@ export function ChargeCheckout({ onLocalSimulate, onPaid, compact }: ChargeCheck
           <span className="text-[10px] leading-snug text-[#9aa7b4]/80">
             {cfg?.mpesa_provider === 'daraja' ? (
               <>
-                Safaricom Daraja sandbox: sends a <b>real PIN prompt</b> to this phone for KES {cfg.daraja_sandbox_amount ?? 1} (sandbox amount).
-                No-prompt option: <button type="button" className="underline" onClick={() => setPhone('0710 000 000')}>0710 000 000</button> (Paystack test, approves instantly).
+                Safaricom Daraja sandbox: sends a <b>real PIN prompt</b> to this phone for KES {cfg.daraja_sandbox_amount ?? 1} (sandbox amount). Approve within about a minute.
+                {paystackOn && (
+                  <>
+                    {' '}No-prompt option: <button type="button" className="underline" onClick={() => setPhone('0710 000 000')}>0710 000 000</button> (Paystack test, approves instantly).
+                  </>
+                )}
               </>
             ) : (
               <>
@@ -393,7 +402,7 @@ export function ChargeCheckout({ onLocalSimulate, onPaid, compact }: ChargeCheck
         </label>
       )}
 
-      {(method === 'card' || !canPay) && (
+      {((cardOn && m === 'card') || !canPay) && (
         <label className="flex flex-col gap-1 text-[11px] text-[#9aa7b4]">
           Rider email (Paystack receipt)
           <input
@@ -402,7 +411,7 @@ export function ChargeCheckout({ onLocalSimulate, onPaid, compact }: ChargeCheck
             onChange={(e) => setEmail(e.target.value)}
             className="rounded-lg border border-white/15 bg-black/30 px-3 py-2 text-sm text-white outline-none focus:border-[#35d3ff]"
           />
-          {canPay && looksLikePhone(email) && (
+          {mpesaOn && looksLikePhone(email) && (
             <span className="text-[11px] text-[#f5b301]">
               That looks like a phone number.{' '}
               <button
@@ -454,7 +463,7 @@ export function ChargeCheckout({ onLocalSimulate, onPaid, compact }: ChargeCheck
         </div>
       )}
 
-      {canPay && method === 'mpesa' && (
+      {mpesaOn && m === 'mpesa' && (
         <button
           type="button"
           disabled={busy || phone.replace(/\D/g, '').length < 9}
@@ -462,10 +471,10 @@ export function ChargeCheckout({ onLocalSimulate, onPaid, compact }: ChargeCheck
           className="flex items-center justify-center gap-2 rounded-xl bg-[#3ddc84] px-4 py-3 text-sm font-bold text-[#04210f] transition-opacity hover:opacity-90 disabled:opacity-50"
         >
           {busy ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <PhoneCall size={16} aria-hidden />}
-          {busy && phase.kind === 'working' ? phase.text : `Send M-Pesa prompt · ${kes(selected.amount_kes)}`}
+          {busy && phase.kind === 'working' ? phase.text : cfg?.mpesa_provider === 'daraja' ? `Send M-Pesa prompt · KES ${cfg.daraja_sandbox_amount ?? 1} (sandbox)` : `Send M-Pesa prompt · ${kes(selected.amount_kes)}`}
         </button>
       )}
-      {canPay && method === 'card' && (
+      {cardOn && m === 'card' && (
         <button
           type="button"
           disabled={busy}
@@ -478,7 +487,8 @@ export function ChargeCheckout({ onLocalSimulate, onPaid, compact }: ChargeCheck
       )}
       {canPay && !busy && (
         <p className="flex items-center justify-center gap-1.5 text-[10px] text-[#9aa7b4]">
-          <Smartphone size={11} aria-hidden /> Card or M-Pesa · secured by Paystack (test)
+          <Smartphone size={11} aria-hidden />{' '}
+          {cardOn ? 'Card or M-Pesa · secured by Paystack (test)' : 'M-Pesa · Safaricom Daraja sandbox'}
         </p>
       )}
       {showSimulate && (
